@@ -22,10 +22,6 @@
   .entry:hover { border-color: var(--accent); transform: translateY(-2px); text-decoration: none; }
   .entry .t { font-weight: 600; margin-bottom: 5px; font-size: 15px; }
   .entry .d { color: var(--fg-muted); font-size: 12.5px; line-height: 1.5; }
-  .entry .prd {
-    display: inline-block; margin-top: 9px; font-size: 11px;
-    color: var(--fg-dim); font-family: var(--mono);
-  }
   .status-row {
     margin-top: 26px; padding-top: 20px; border-top: 1px solid var(--border);
     display: flex; gap: 26px; flex-wrap: wrap; font-size: 13px;
@@ -40,7 +36,18 @@
     <span class="logo">VNOKH</span>
     <span class="sub">车联网全域知识中枢</span>
   </div>
-  <span class="spacer" style="flex:1"></span>
+  <nav class="nav">
+    <a href="/ui" class="active">导航</a>
+    <a href="/ui/graph">图谱浏览器</a>
+    <a href="/ui/workbench">工作台</a>
+    <a href="/ui/tech">技师平板</a>
+    <a href="/ui/recall">召回测试台</a>
+    <a href="/ui/admin">管理后台</a>
+    <a href="/ui/owner">车主端</a>
+    <a href="/ui/cs">客服</a>
+    <a href="/ui/dashboard">看板</a>
+  </nav>
+  <span style="flex:1"></span>
   <div class="identity">
     <label for="actor-input">身份</label>
     <input id="actor-input" type="text" size="14"
@@ -50,53 +57,44 @@
 
 <div class="hero">
   <h1>工作台导航</h1>
-  <p class="lead">多端差异化前端（PRD 第 12 章 · FR-9）。切换身份后页面数据会重载 —— 可见性由服务端判定。</p>
+  <p class="lead">多端差异化前端。切换身份后页面数据会重载 —— 可见性由服务端判定。</p>
 
   <div class="grid">
     <a class="entry" href="/ui/graph">
       <div class="t">图谱浏览器</div>
       <div class="d">力导向子图、边分型着色（fact 实线 / inferred 虚线 / temporal 点线）、点击查看 provenance、构型切片、社区折叠。</div>
-      <span class="prd">FR-7.5 · 第 12 章</span>
     </a>
     <a class="entry" href="/ui/workbench">
       <div class="t">售后工程师工作台</div>
       <div class="d">问答 + 关系链 + 引用抽屉（原文高亮）+ 构型选择器 + 处置卡 + 危险中断。</div>
-      <span class="prd">FR-9 · FR-8</span>
     </a>
     <a class="entry" href="/ui/tech">
       <div class="t">4S 技师平板</div>
       <div class="d">弱网模式、拍照提问（外部 OCR）、离线缓存、大触控提问与导出审批。</div>
-      <span class="prd">FR-9 · VA-13 · 第 12 章</span>
     </a>
     <a class="entry" href="/ui/admin">
       <div class="t">管理后台</div>
       <div class="d">图谱治理、效力台账与冲突工单、对齐双人确认、复核工作台处置、文档入库、审计查询。</div>
-      <span class="prd">FR-9 · G-RAG-4 · SEC-8</span>
     </a>
     <a class="entry" href="/ui/recall">
       <div class="t">召回测试台</div>
       <div class="d">五种召回模式单跑对比、多跳路径可视化、provenance 核验、评测集运行与报告。</div>
-      <span class="prd">FR-10 · PRD 13.2</span>
     </a>
     <a class="entry" href="/ui/owner">
       <div class="t">车主端</div>
       <div class="d">语音优先 + 大卡片 + 少术语。仅公开内容；看不到召回 / TSB 与任何 L1 密级。</div>
-      <span class="prd">FR-9 · M0-1</span>
     </a>
     <a class="entry" href="/ui/cs">
       <div class="t">客服坐席助手</div>
       <div class="d">话术草稿、引用核对、实时车况 deep link 路由、坐席反馈回流。</div>
-      <span class="prd">FR-9 · FR-8</span>
     </a>
     <a class="entry" href="/ui/dashboard">
       <div class="t">运营看板</div>
       <div class="d">采纳度、问答成本、拒答率、图缓存命中率、投毒拦截、链路追踪 span 树。</div>
-      <span class="prd">G-9 · PRD 11.1 · 11.4</span>
     </a>
     <a class="entry" href="/docs">
       <div class="t">API 调试</div>
       <div class="d">FastAPI 自动生成的 OpenAPI 文档与在线调试（Swagger UI）。</div>
-      <span class="prd">/docs</span>
     </a>
   </div>
 

@@ -4,20 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>VNOKH · 召回测试台</title>
-<link rel="stylesheet" href="/static/base.css">
-<link rel="stylesheet" href="/static/recall-lab.css">
+<link rel="stylesheet" href="/static/base.css?v=20261208-checks">
+<link rel="stylesheet" href="/static/recall-lab.css?v=20261208-checks">
 </head>
 <body>
 
 <header class="topbar">
   <div class="brand">
     <span class="logo">VNOKH</span>
-    <span class="sub">召回测试台 · FR-10</span>
+    <span class="sub">召回测试台</span>
   </div>
   <nav class="nav">
     <a href="/ui">导航</a>
     <a href="/ui/graph">图谱浏览器</a>
     <a href="/ui/workbench">工作台</a>
+    <a href="/ui/tech">技师平板</a>
     <a href="/ui/recall" class="active">召回测试台</a>
     <a href="/ui/admin">管理后台</a>
     <a href="/ui/owner">车主端</a>
@@ -40,7 +41,7 @@
       <h3>测试查询</h3>
       <textarea id="query" rows="3" placeholder="输入要测试的查询…">前制动盘扭矩是多少</textarea>
 
-      <label class="field" style="margin-top:9px">
+      <div class="field" style="margin-top:9px">
         <span>模式（FR-10 五种）</span>
         <div class="checks">
           <label><input type="checkbox" class="mode" value="graph" checked> graph 图谱</label>
@@ -49,7 +50,7 @@
           <label><input type="checkbox" class="mode" value="sql" checked> sql 结构化</label>
           <label><input type="checkbox" class="mode" value="hybrid" checked> hybrid 混合（线上）</label>
         </div>
-      </label>
+      </div>
 
       <label class="field">
         <span>种子节点（逗号分隔，留空 = 自动实体链接）</span>
@@ -74,7 +75,9 @@
       </div>
       <label class="field"><span>版本</span><input id="v-Variant" type="text" value="旗舰版"></label>
       <label class="field"><span>动力</span><input id="v-Powertrain" type="text" value="纯电"></label>
-      <label class="checks"><label><input type="checkbox" id="use-variant" checked> 应用构型</label></label>
+      <div class="checks">
+        <label><input type="checkbox" id="use-variant" checked> 应用构型</label>
+      </div>
     </section>
 
     <section class="block">

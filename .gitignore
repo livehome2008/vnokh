@@ -14,3 +14,6 @@ build/
 
 # 本地审计库（SEC-8 SQLite 持久化后端）
 data/
+
+# 评测产物
+artifacts/

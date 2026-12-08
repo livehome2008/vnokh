@@ -731,6 +731,8 @@ class AppState:
     eval_runner: Any | None = None
     #: 最近一次评测报告（供 /v1/eval/report 查询）
     eval_report: Any | None = None
+    #: 最近一次 RAGAS 报告（供 /v1/eval/ragas 查询）
+    ragas_report: Any | None = None
     #: 图缓存服务（M3 / PRD 风险 6：缓存热点子图）
     graph_cache: Any | None = None
     #: L2/L3 导出审批闸门（VA-18 / 第 12 章）
@@ -3372,6 +3374,49 @@ def register_routes(app: FastAPI) -> None:
         if st.eval_report is None:
             raise HTTPException(status_code=404, detail="尚无评测报告。")
         return st.eval_report.to_dict()
+
+    @app.post(f"{API_PREFIX}/eval/ragas", tags=["ops"])
+    async def eval_ragas(payload: EvalRunIn, req: Request) -> dict[str, Any]:
+        """PRD G-3：对 GraphRAG 评测沙箱跑 RAGAS 忠实度。
+
+        走与 ``/v1/eval/run`` 同一套隔离编排器。裁判优先级：
+        ``VNOKH_RAGAS_API_KEY`` / ``MINIMAX_API_KEY`` / ``OPENAI_API_KEY``；
+        皆无则用本地 grounded 裁判。
+        """
+        st = state(req)
+        if st.eval_runner is None:
+            raise HTTPException(status_code=503, detail="评测执行器未装配。")
+
+        from vnokh.services.ragas_eval import run_ragas
+
+        kinds = None
+        if payload.suite and payload.suite != "all":
+            resolved = resolve_suite(payload.suite)
+            if resolved is None:
+                known = sorted(k.value for k in EvalKind)
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"未知的评测集 '{payload.suite}'。可用：{known + ['all']}",
+                ) from None
+            kinds = [resolved]
+
+        report = await run_ragas(st.eval_runner, kinds=kinds, limit=payload.limit)
+        st.ragas_report = report
+        data = report.to_dict()
+        data["message"] = (
+            f"RAGAS 达标：faithfulness={data['metrics'].get('faithfulness')}"
+            if data["ok"]
+            else f"RAGAS 未达标：{data['violations']}"
+        )
+        return data
+
+    @app.get(f"{API_PREFIX}/eval/ragas", tags=["ops"])
+    async def eval_ragas_report(req: Request) -> dict[str, Any]:
+        """最近一次 RAGAS 报告。"""
+        st = state(req)
+        if st.ragas_report is None:
+            raise HTTPException(status_code=404, detail="尚无 RAGAS 报告。")
+        return st.ragas_report.to_dict()
 
 
 def _build_eval_runner(*, config, providers, documents) -> EvalRunner:

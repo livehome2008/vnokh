@@ -28,6 +28,14 @@ dev = [
     "pytest-cov>=5.0",
     "ruff>=0.5",
 ]
+ragas = [
+    "ragas>=0.2.10,<0.3",
+    "langchain-core>=0.3,<0.4",
+    "langchain-openai>=0.2,<0.3",
+    "langchain-community>=0.3,<0.4",
+    "langchain>=0.3,<0.4",
+    "datasets>=2.19",
+]
 
 [build-system]
 requires = ["hatchling"]
