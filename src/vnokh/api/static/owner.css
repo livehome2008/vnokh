@@ -1,0 +1,280 @@
+/* ==========================================================================
+   车主端专属样式（FR-9 / M0-1）
+   --------------------------------------------------------------------------
+   设计约束：
+   - **大卡片 + 大字号** —— 车主可能在手机上、在户外使用；
+   - **少术语** —— 不出现"事实边 / 效力链 / 锚定率"这类内部词；
+   - **零 jargon 的可读性** —— 内部字段全部转成人话；
+   - **不越界** —— 车主只消费 L0 公开内容 + deep link，车控边界清晰可见。
+   ========================================================================== */
+
+.owner-body {
+  --bg: #101418;
+  --bg-raised: #181d24;
+  --bg-panel: #1e242d;
+  --bg-input: #0c1015;
+  --fg: #f0f3f7;
+  --fg-muted: #a8b3c4;
+  --fg-dim: #77839a;
+  --border: #2b3440;
+  --border-strong: #3b4757;
+  --accent: #4c9aff;
+  --accent-dim: #2f6bbf;
+}
+
+.owner-topbar {
+  height: 54px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px;
+  background: var(--bg-raised);
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  z-index: 50;
+}
+
+.owner-id {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  color: var(--fg);
+  padding: 5px 13px;
+  font-size: 13px;
+  cursor: pointer;
+  font-family: inherit;
+}
+.owner-id:hover { border-color: var(--accent); }
+
+.owner-main {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 20px 16px 60px;
+}
+
+/* ---- 提问区 ---- */
+.owner-hero { margin-bottom: 22px; }
+
+.owner-ask {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: var(--bg-raised);
+  border: 1px solid var(--border-strong);
+  border-radius: 26px;
+  padding: 7px 7px 7px 9px;
+}
+.owner-ask:focus-within { border-color: var(--accent); }
+
+.owner-ask input {
+  flex: 1;
+  background: none;
+  border: none;
+  outline: none;
+  color: var(--fg);
+  font-size: 16px;
+  font-family: inherit;
+  padding: 9px 0;
+}
+.owner-ask input::placeholder { color: var(--fg-dim); }
+
+.owner-ask-btn {
+  background: var(--accent-dim);
+  border: none;
+  border-radius: 20px;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  padding: 9px 20px;
+  cursor: pointer;
+  font-family: inherit;
+  flex-shrink: 0;
+}
+.owner-ask-btn:hover { background: var(--accent); }
+.owner-ask-btn:disabled { opacity: 0.5; }
+
+.mic-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-strong);
+  cursor: pointer;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 17px;
+}
+.mic-btn:hover { border-color: var(--accent); }
+.mic-btn.recording {
+  background: rgba(229, 86, 77, 0.22);
+  border-color: var(--danger);
+  animation: pulse 1.3s ease-in-out infinite;
+}
+@keyframes pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(229, 86, 77, 0.45); }
+  50% { box-shadow: 0 0 0 9px rgba(229, 86, 77, 0); }
+}
+
+/* ---- 快捷问题 ---- */
+.owner-chips {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.ochip {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  color: var(--fg-muted);
+  padding: 6px 13px;
+  font-size: 13px;
+  cursor: pointer;
+  font-family: inherit;
+}
+.ochip:hover { border-color: var(--accent); color: var(--fg); }
+
+/* ---- 回答卡片 ---- */
+.owner-answers { margin-bottom: 26px; }
+
+.ocard {
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 18px 19px;
+  margin-bottom: 14px;
+}
+.ocard .o-title {
+  font-size: 13px;
+  color: var(--fg-dim);
+  margin-bottom: 9px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.ocard .o-body {
+  font-size: 16.5px;
+  line-height: 1.8;
+  white-space: pre-wrap;
+}
+
+/* 处置卡 —— 车主端最醒目 */
+.ocard.danger {
+  border: 2px solid var(--danger);
+  background: rgba(229, 86, 77, 0.08);
+}
+.ocard.danger .o-title { color: var(--danger); font-weight: 600; font-size: 15px; }
+.ocard.danger .o-body { font-size: 15.5px; }
+
+/* 步骤清单 */
+.ocard ol {
+  margin: 12px 0 0;
+  padding-left: 24px;
+}
+.ocard ol li {
+  font-size: 15.5px;
+  line-height: 1.75;
+  margin-bottom: 9px;
+}
+
+/* 来源（车主看到的是"来自哪里"，不是 chunk_uid / 效力等级） */
+.ocard .o-src {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 12.5px;
+  color: var(--fg-dim);
+}
+.ocard .o-src details { margin-top: 6px; }
+.ocard .o-src summary { cursor: pointer; color: var(--fg-muted); }
+.ocard .o-src pre {
+  background: var(--bg-input);
+  border-radius: 7px;
+  padding: 9px;
+  margin: 7px 0 0;
+  font-size: 12.5px;
+  white-space: pre-wrap;
+  line-height: 1.6;
+  overflow-x: auto;
+}
+
+/* deep link —— 车控边界清晰可见 */
+.ocard .o-link {
+  display: block;
+  margin-top: 14px;
+  background: var(--accent-dim);
+  color: #fff;
+  border-radius: 10px;
+  padding: 12px 16px;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: none;
+}
+.ocard .o-link:hover { background: var(--accent); text-decoration: none; }
+.ocard .o-link-note {
+  font-size: 12px;
+  color: var(--fg-dim);
+  margin-top: 7px;
+  text-align: center;
+}
+
+/* ---- 车辆信息 ---- */
+.owner-car {
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 15px 18px;
+}
+.owner-car h3 {
+  margin: 0 0 10px;
+  font-size: 13px;
+  color: var(--fg-dim);
+  font-weight: 600;
+}
+.owner-car-body { font-size: 15px; line-height: 1.8; }
+.owner-car-body .k { color: var(--fg-dim); font-size: 13px; display: inline-block; min-width: 72px; }
+
+/* ---- 空态 ---- */
+.owner-empty { text-align: center; padding: 50px 20px; color: var(--fg-muted); }
+.owner-empty-icon { font-size: 42px; margin-bottom: 12px; }
+.owner-empty p { margin: 0 0 7px; font-size: 15px; }
+.owner-empty-sub { color: var(--fg-dim); font-size: 13px; }
+
+/* ---- 身份弹窗 ---- */
+.owner-modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.62);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  padding: 20px;
+}
+.owner-modal-box {
+  background: var(--bg-raised);
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  padding: 20px;
+  max-width: 400px;
+  width: 100%;
+}
+.owner-modal-box h3 { margin: 0 0 8px; font-size: 16px; }
+.owner-actor-list { display: flex; flex-direction: column; gap: 7px; margin: 14px 0; }
+.owner-actor-list button {
+  text-align: left;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  color: var(--fg);
+  padding: 11px 14px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 14px;
+}
+.owner-actor-list button:hover { border-color: var(--accent); }
+.owner-actor-list button.current { border-color: var(--accent); background: var(--bg-hover); }

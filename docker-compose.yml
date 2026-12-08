@@ -1,0 +1,130 @@
+# VNOKH 本地单机形态（TA-62 / TA-5 / TA-7 / NFR-8 双态架构）
+#
+# 用途：
+#   1. M0 本地验证：`docker compose up` 拉起图库/向量库/元数据库
+#   2. 集成测试：pytest -m integration 连接真实容器
+#
+# 铁律：图库与车控网零连接（SEC-9）；本编排不含任何车控/远程控制组件。
+
+name: vnokh
+
+services:
+  neo4j:
+    image: neo4j:5.26-community
+    container_name: vnokh-neo4j
+    ports:
+      - "7474:7474"   # HTTP
+      - "7687:7687"   # Bolt
+    environment:
+      NEO4J_AUTH: neo4j/vnokh_local_dev
+      NEO4J_PLUGINS: '["apoc"]'
+      NEO4J_server_memory_heap_max__size: 1G
+      NEO4J_server_memory_pagecache_size: 512M
+    volumes:
+      - neo4j_data:/data
+      - neo4j_logs:/logs
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:7474 >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    networks: [vnokh_net]
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: vnokh-postgres
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: vnokh
+      POSTGRES_PASSWORD: vnokh_local_dev
+      POSTGRES_DB: vnokh
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vnokh -d vnokh"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [vnokh_net]
+
+  milvus:
+    image: milvusdb/milvus:v2.5.4
+    container_name: vnokh-milvus
+    command: ["milvus", "run", "standalone"]
+    ports:
+      - "19530:19530"  # gRPC
+      - "9091:9091"    # 健康/监控
+    environment:
+      ETCD_USE_EMBED: "true"
+      ETCD_DATA_DIR: /var/lib/milvus/etcd
+      COMMON_STORAGETYPE: local
+    volumes:
+      - milvus_data:/var/lib/milvus
+    depends_on:
+      - etcd
+      - minio
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9091/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 40s
+    networks: [vnokh_net]
+
+  etcd:
+    image: quay.io/coreos/etcd:v3.5.14
+    container_name: vnokh-etcd
+    command:
+      - etcd
+      - --advertise-client-urls=http://127.0.0.1:2379
+      - --listen-client-urls=http://0.0.0.0:2379
+      - --data-dir=/etcd
+    volumes:
+      - etcd_data:/etcd
+    networks: [vnokh_net]
+
+  minio:
+    image: minio/minio:RELEASE.2024-09-13T20-26-02Z
+    container_name: vnokh-minio
+    command: minio server /minio_data --console-address ":9001"
+    environment:
+      MINIO_ACCESS_KEY: minioadmin
+      MINIO_SECRET_KEY: minioadmin
+    volumes:
+      - minio_data:/minio_data
+    networks: [vnokh_net]
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    container_name: vnokh-api
+    ports:
+      - "8000:8000"
+    environment:
+      VNOKH_PROFILE: local
+      NEO4J_URI: bolt://neo4j:7687
+      NEO4J_USER: neo4j
+      NEO4J_PASSWORD: vnokh_local_dev
+      MILVUS_URI: http://milvus:19530
+      POSTGRES_DSN: postgresql+psycopg://vnokh:vnokh_local_dev@postgres:5432/vnokh
+    depends_on:
+      neo4j:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    networks: [vnokh_net]
+
+volumes:
+  neo4j_data:
+  neo4j_logs:
+  pg_data:
+  milvus_data:
+  etcd_data:
+  minio_data:
+
+networks:
+  vnokh_net:
+    driver: bridge

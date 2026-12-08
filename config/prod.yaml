@@ -1,0 +1,175 @@
+# 企业内网配置（NFR-8 双态架构 · Prod）
+#
+# 与 local.yaml 的唯一差异 = 组件形态（Provider 实现），业务逻辑与 Schema 完全一致。
+# 铁律（SEC-4 / SEC-9）：
+#   - 无公有云 LLM 明文出网；生成模型必须部署在内网。
+#   - 图库与车控网零连接。
+#   - L3 数据默认不索引。
+
+profile: prod
+
+server:
+  host: 0.0.0.0
+  port: 8000
+  workers: 8
+
+graph:
+  provider: ${VNOKH_GRAPH_PROVIDER:-neo4j}   # neo4j | nebula（NFR-8 演进路径）
+  neo4j:
+    uri: ${NEO4J_URI:?生产环境必须显式配置 NEO4J_URI}
+    user: ${NEO4J_USER:?生产环境必须显式配置 NEO4J_USER}
+    password: ${NEO4J_PASSWORD:?生产环境必须显式配置 NEO4J_PASSWORD}
+    database: neo4j
+    pool_size: 50
+  max_hops: 3
+  query_timeout_ms: 300
+
+vector:
+  provider: ${VNOKH_VECTOR_PROVIDER:-milvus}
+  milvus:
+    uri: ${MILVUS_URI:?生产环境必须显式配置 MILVUS_URI}
+    collection: vnokh_chunks
+    dim: 1024
+    partition_by: variant_id
+
+keyword:
+  # TA-6：SQLite FTS5（标准库自带 BM25，零新增依赖）——
+  #   Tantivy 需要独立进程 + 一份运维负担，在 FTS5 够用之前是净负收益。
+  #   规模上来后可切 tantivy（端口层不变）。
+  provider: ${VNOKH_KEYWORD_PROVIDER:-fts5}
+  sqlite:
+    path: ${VNOKH_FTS_PATH:-/var/lib/vnokh/fts.db}   # 容器内挂载卷路径
+
+meta:
+  provider: ${VNOKH_META_PROVIDER:-postgres}
+  postgres:
+    dsn: ${POSTGRES_DSN:?生产环境必须显式配置 POSTGRES_DSN}
+
+llm:
+  provider: ${VNOKH_LLM_PROVIDER:-vllm}  # 内网部署，禁止公网明文出网（SEC-4）
+  model: Qwen3-32B-AWQ                  # 与 pricing 表的 key 对应
+  vllm:
+    base_url: ${VLLM_BASE_URL:?生产环境必须显式配置 VLLM_BASE_URL}
+    model: Qwen3-32B-AWQ
+    served_model_name: qwen3-32b
+  max_tokens: 900
+  timeout_ms: 20000
+
+embedder:
+  # TA-4：bge-m3 由 TEI（Text Embeddings Inference）承载 —— GPU 推理进程
+  #   与 API 进程分离，GPU 故障不会拖垮问答链路。
+  provider: ${VNOKH_EMBEDDER_PROVIDER:-tei}
+  model: bge-m3
+  dim: 1024
+  timeout_ms: 20000
+  tei:
+    base_url: ${TEI_BASE_URL:?生产环境必须显式配置 TEI_BASE_URL}
+
+reranker:
+  # TA-8：bge-reranker-v2-m3（同一 TEI 服务，或独立部署）
+  provider: ${VNOKH_RERANKER_PROVIDER:-tei}
+  model: bge-reranker-v2-m3
+  timeout_ms: 20000
+  tei:
+    # 默认与嵌入同实例（TEI_RERANKER_BASE_URL 未设置时用 TEI_BASE_URL）
+    base_url: ${TEI_RERANKER_BASE_URL:?生产环境必须显式配置 TEI_RERANKER_BASE_URL（可与 TEI_BASE_URL 相同）}
+
+safety:
+  danger_trie:
+    enabled: true
+    fail_closed: true
+  confirmation_cards:
+    enabled: true
+    categories: [high_voltage, airbag_srs, brake, fuel_system]
+  output_gateway:
+    enabled: true
+    fail_closed: true
+    min_confidence: 0.0
+
+reasoning:
+  max_hops: 3
+  decay: 0.75
+  min_confidence: 0.35
+  min_edge_confidence: 0.3
+  allowed_edge_types: [fact, temporal, inferred]
+
+recall:
+  top_k: 20
+  per_source_k: 50
+  graph_timeout_ms: 300
+  min_score: 0.0
+
+observability:
+  prometheus:
+    enabled: true
+    port: 9100
+  langfuse:
+    enabled: true
+    base_url: ${LANGFUSE_BASE_URL:?生产环境必须显式配置 LANGFUSE_BASE_URL}
+    # 正文只存哈希 + 脱敏摘要（SEC-8）
+  # FR-13 / PRD 11.4：链路追踪 Span 树（自托管 Langfuse）
+  #   正文只存哈希 + 脱敏摘要 —— 脱敏在 services/tracing.py 的 Span 层强制，
+  #   任何 provider 都拿不到原文。
+  tracing:
+    enabled: true
+    provider: langfuse        # memory | otlp | langfuse
+    service_name: vnokh
+    public_key: ${LANGFUSE_PUBLIC_KEY:-}
+    secret_key: ${LANGFUSE_SECRET_KEY:-}
+
+# SEC-8 审计：独立存储只读保留 180 天。
+# prod 形态用 PostgreSQL（与元数据库同实例，独立 schema）。
+# 数据库账号建议只授 INSERT/SELECT（只读保留），清理由特权账号执行。
+audit:
+  provider: ${VNOKH_AUDIT_PROVIDER:-postgres}   # postgres（prod 强制；memory 不满足 SEC-8）
+  retention_days: 180         # SEC-8 硬要求：保留 180 天
+  postgres:
+    dsn: ${VNOKH_AUDIT_DSN:?生产环境必须显式配置 VNOKH_AUDIT_DSN}
+
+# SEC-5 限流计数后端（多副本共享配额）。
+# prod 必须用 redis —— 进程内计数会让配额按副本数线性放大
+# （server.workers=8 已经放大 8 倍，再扩副本继续放大）。
+rate_limit:
+  provider: ${VNOKH_RATE_LIMIT_PROVIDER:-redis}   # redis（prod 强制）
+  redis:
+    url: ${REDIS_URL:?生产环境必须显式配置 REDIS_URL}
+
+# M3 图缓存（PRD 风险 6：缓存热点子图）。
+# prod 形态用 redis —— 多副本下进程内缓存各自为政，
+# 命中率低且图库负载按副本数放大（与 SEC-5 限流同一个坑）。
+# 缓存只影响性能，不影响正确性，故不强制（redis 故障 → 直连图库）。
+graph_cache:
+  provider: ${VNOKH_GRAPH_CACHE_PROVIDER:-redis}  # redis | memory
+  ttl_seconds: 300
+  max_entries: 2048
+  redis:
+    url: ${REDIS_URL:?生产环境必须显式配置 REDIS_URL}
+
+limits:
+  ip_rpm: 100
+  user_qpm: 20
+  user_qpd: 200
+  doc_download_per_hour: 20
+  user_daily_token_limit: 2000000  # 单用户日 token 上限（0 = 不限）
+  daily_budget_cny: 5000  # NFR-7 成本围栏 —— 运营参数（非铁律），允许随部署规模缩放
+
+# L2 构型 ACL —— 授权给技师角色的构型集。
+#
+# 生产环境**留空**：授权集由 IdP / 权限中台按人下发，
+# 不在配置里硬编码任何人的可见范围（配置是全局的，授权是个人的）。
+permissions:
+  granted_variants: []
+
+# LLM 单价（元 / 百万 token）—— 运营参数（随模型与部署变化）。
+# key 必须与 llm.vllm.model 或 llm.model 对应。
+pricing:
+  Qwen3-32B-AWQ:
+    input_cny_per_mtok: 0.8
+    output_cny_per_mtok: 2.4
+  qwen3-32b:
+    input_cny_per_mtok: 0.8
+    output_cny_per_mtok: 2.4
+
+# SEC-4：账号注销宽限（天）。生产默认 30；会话仍即时清。
+privacy:
+  account_delete_grace_days: 30

@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+dist/
+build/
+.env
+*.log
+.DS_Store
+
+# 本地审计库（SEC-8 SQLite 持久化后端）
+data/

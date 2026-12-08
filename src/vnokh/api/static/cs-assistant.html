@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VNOKH · 客服坐席助手</title>
+<link rel="stylesheet" href="/static/base.css">
+<link rel="stylesheet" href="/static/workbench.css">
+<link rel="stylesheet" href="/static/cs-assistant.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="logo">VNOKH</span>
+    <span class="sub">客服坐席助手 · FR-9</span>
+  </div>
+  <nav class="nav">
+    <a href="/ui">导航</a>
+    <a href="/ui/graph">图谱浏览器</a>
+    <a href="/ui/workbench">工作台</a>
+    <a href="/ui/recall">召回测试台</a>
+    <a href="/ui/admin">管理后台</a>
+    <a href="/ui/owner">车主端</a>
+    <a href="/ui/cs" class="active">客服</a>
+    <a href="/ui/dashboard">看板</a>
+  </nav>
+  <span style="flex:1"></span>
+  <div class="identity">
+    <label for="actor-input">身份</label>
+    <input id="actor-input" type="text" size="13" value="cs_1">
+  </div>
+</header>
+
+<main class="wb">
+
+  <!-- ============ 左 ============ -->
+  <aside class="panel wb-left">
+
+    <section class="block">
+      <h3>坐席工作</h3>
+      <label class="field">
+        <span>客户问题</span>
+        <textarea id="query" rows="4" placeholder="粘贴 / 输入客户的问题…">我这辆车刹车的时候有异响，能帮我看看是怎么回事吗？</textarea>
+      </label>
+      <label class="field">
+        <span>会话 ID</span>
+        <input id="session-id" type="text" value="cs-sess-001">
+      </label>
+      <div class="btn-row">
+        <button id="ask-btn" class="btn primary">生成话术</button>
+        <button id="copy-btn" class="btn small">复制话术</button>
+      </div>
+    </section>
+
+    <section class="block">
+      <h3>客户车辆构型（解锁 4001 / 4031）</h3>
+      <p class="hint-text">
+        构型是权限维度，不是内容标签。<strong>不锁定构型就没有可用的答案</strong> ——
+        同一个问题在不同年款上的结论可能完全不同。先向客户确认车辆信息再提问。
+      </p>
+      <div class="variant-grid">
+        <label class="field"><span>品牌</span>
+          <input id="cs-Brand" type="text" value="星河"></label>
+        <label class="field"><span>车型</span>
+          <input id="cs-Model" type="text" value="X5"></label>
+        <label class="field"><span>年款</span>
+          <input id="cs-Year" type="text" value="2022"></label>
+        <label class="field"><span>配置</span>
+          <input id="cs-Variant" type="text" value="旗舰版"></label>
+        <label class="field"><span>动力</span>
+          <input id="cs-Powertrain" type="text" value="纯电"></label>
+        <label class="field"><span>市场</span>
+          <input id="cs-Market" type="text" value="CN"></label>
+      </div>
+      <label class="checks">
+        <label><input type="checkbox" id="cs-lock" checked> 锁定构型后提问</label>
+      </label>
+      <div id="cs-variant-state" class="hint-text"></div>
+    </section>
+
+    <section class="block">
+      <h3>实时车况（API-8）</h3>
+      <p class="hint-text">
+        实时数据的所有权在车联网平台，不在文档库。
+        本系统**不硬答**实时车况 —— 只给出跳转链接。
+      </p>
+      <label class="field"><span>目标（逗号分隔）</span>
+        <input id="rt-targets" type="text" placeholder="tire_pressure,range"></label>
+      <div class="btn-row">
+        <button id="rt-btn" class="btn small">生成跳转链接</button>
+      </div>
+      <div id="rt-result"></div>
+    </section>
+
+    <section class="block">
+      <h3>反馈回流（API-9 / FR-14）</h3>
+      <p class="hint-text">
+        负反馈自动开工单；<strong>涉安全负反馈升 P0</strong>，48 小时闭环。
+      </p>
+      <div class="btn-row">
+        <button id="fb-up" class="btn small ok">👍 有用</button>
+        <button id="fb-down" class="btn small danger">👎 没解决</button>
+      </div>
+      <label class="field" style="margin-top:9px">
+        <span>备注</span>
+        <input id="fb-comment" type="text" placeholder="客户反馈的问题描述">
+      </label>
+      <label class="checks">
+        <label><input type="checkbox" id="fb-safety"> 涉及安全（制动 / 高压 / 起火等）</label>
+      </label>
+      <div id="fb-result"></div>
+    </section>
+
+    <section class="block">
+      <h3>常用话术</h3>
+      <div class="btn-col">
+        <button class="btn small" data-preset="我的车刹车的时候有异响，能帮我看看是怎么回事吗？">异响咨询</button>
+        <button class="btn small" data-preset="仪表盘上胎压灯亮了，需要立刻处理吗？">胎压报警</button>
+        <button class="btn small" data-preset="电车开起来续航比平时短很多，正常吗？">续航异常</button>
+        <button class="btn small" data-preset="我想知道这个车型多久保养一次">保养周期</button>
+      </div>
+    </section>
+  </aside>
+
+  <!-- ============ 中：话术 ============ -->
+  <section class="wb-main">
+    <div id="answer-area">
+      <div class="empty">
+        输入客户问题后点击「生成话术」。右侧可核对引用来源，下方可评价答案质量。
+      </div>
+    </div>
+
+    <div id="script-area" class="hidden">
+      <h3 style="font-size:12px;color:var(--fg-dim);text-transform:uppercase;letter-spacing:.08em;margin:22px 0 9px">
+        可直接复制的回复话术
+      </h3>
+      <div class="card">
+        <pre class="code" id="script-text" style="white-space:pre-wrap;font-family:inherit;font-size:13.5px;line-height:1.7"></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 右：引用 ============ -->
+  <aside class="detail wb-right">
+    <div class="drawer-head">
+      <h3>来源核对</h3>
+      <span class="badge" id="citation-count">0</span>
+    </div>
+    <div id="citation-drawer">
+      <p class="placeholder">生成话术后，这里会列出每句话的出处，坐席可逐条核对。</p>
+    </div>
+  </aside>
+</main>
+
+<div id="toast" class="toast hidden"></div>
+
+<script src="/static/base.js"></script>
+<script src="/static/qa.js"></script>
+<script src="/static/cs-assistant.js"></script>
+</body>
+</html>

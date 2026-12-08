@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VNOKH · 售后工程师工作台</title>
+<link rel="stylesheet" href="/static/base.css">
+<link rel="stylesheet" href="/static/workbench.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="logo">VNOKH</span>
+    <span class="sub">售后工程师工作台 · FR-9</span>
+  </div>
+  <nav class="nav">
+    <a href="/ui">导航</a>
+    <a href="/ui/graph">图谱浏览器</a>
+    <a href="/ui/workbench" class="active">工作台</a>
+    <a href="/ui/recall">召回测试台</a>
+    <a href="/ui/admin">管理后台</a>
+    <a href="/ui/owner">车主端</a>
+    <a href="/ui/cs">客服</a>
+    <a href="/ui/dashboard">看板</a>
+  </nav>
+  <span style="flex:1"></span>
+  <div class="identity">
+    <label for="actor-input">身份</label>
+    <input id="actor-input" type="text" size="13">
+  </div>
+</header>
+
+<main class="wb">
+
+  <!-- ============ 左：构型 + 提问 ============ -->
+  <aside class="panel wb-left">
+
+    <section class="block">
+      <h3>构型选择器 <span class="hint" title="AUTO-3 构型六元组。级联可点选项（第 12 章）。">?</span></h3>
+      <label class="field"><span>品牌</span><select id="v-Brand"></select></label>
+      <label class="field"><span>车型</span><select id="v-Model"></select></label>
+      <div class="grid2">
+        <label class="field"><span>年款</span><select id="v-Year"></select></label>
+        <label class="field"><span>市场</span><select id="v-Market"></select></label>
+      </div>
+      <label class="field"><span>版本</span><select id="v-Variant"></select></label>
+      <label class="field"><span>动力</span><select id="v-Powertrain"></select></label>
+      <label class="field">
+        <span>会话 ID</span>
+        <input id="session-id" type="text" value="sess-demo-1">
+      </label>
+      <div class="btn-row">
+        <button id="variant-toggle" class="btn small">构型已锁定</button>
+        <button id="variant-clear" class="link-btn">清空</button>
+      </div>
+      <p class="hint-text" id="variant-state">构型已锁定 —— 提问将直接按此构型检索。</p>
+    </section>
+
+    <section class="block">
+      <h3>提问</h3>
+      <textarea id="query-input" rows="4"
+        placeholder="例：X5 旗舰版前制动盘异响，拆检发现盘面有沟槽，该如何处置？"></textarea>
+      <div class="btn-row" style="margin-top:8px">
+        <button id="ask-btn" class="btn primary">提问</button>
+        <button id="example-btn" class="btn small">示例</button>
+      </div>
+      <label class="field" style="margin-top:10px">
+        <span>渠道</span>
+        <select id="channel">
+          <option value="workbench">工作台</option>
+          <option value="app">车主 App</option>
+          <option value="wechat">微信</option>
+          <option value="phone">电话</option>
+        </select>
+      </label>
+    </section>
+
+    <section class="block">
+      <h3>常用动作</h3>
+      <div class="btn-col">
+        <button class="btn small" data-preset="制动异响的检修流程与扭矩要求">检修流程</button>
+        <button class="btn small" data-preset="该故障码对应的可能原因有哪些">故障码归因</button>
+        <button class="btn small" data-preset="需要更换的配件件号与替代关系">配件与替代</button>
+        <button class="btn small" data-preset="需要使用的专用工具与规格">工具规格</button>
+      </div>
+    </section>
+  </aside>
+
+  <!-- ============ 中：答案 ============ -->
+  <section class="wb-main">
+    <div class="answer-toolbar">
+      <span class="hint" title="复制会自动带上当前构型、依据效力与免责尾注（PRD 第 12 章）。">
+        复制带尾注；L2/L3 正式导出需审批；历史可锚定 pinned_version
+      </span>
+      <button id="copy-answer-btn" class="btn small">复制答案</button>
+      <button id="export-answer-btn" class="btn small">申请导出</button>
+      <button id="pin-version-btn" class="btn small">锚定此版本再问</button>
+    </div>
+    <div id="answer-area">
+      <div class="empty">
+        向左侧提出问题。回答会附带效力声明、关系链与可核验的原文引用。
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 右：引用抽屉 ============ -->
+  <aside class="detail wb-right">
+    <div class="drawer-head">
+      <h3>引用抽屉</h3>
+      <span class="badge" id="citation-count">0</span>
+    </div>
+    <div id="citation-drawer">
+      <p class="placeholder">回答中的每一条引用都可在此展开原文片段与效力等级。</p>
+    </div>
+  </aside>
+</main>
+
+<div id="toast" class="toast hidden"></div>
+
+<script src="/static/base.js"></script>
+<script src="/static/qa.js"></script>
+<script src="/static/workbench.js"></script>
+</body>
+</html>

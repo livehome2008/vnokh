@@ -1,0 +1,220 @@
+/* ==========================================================================
+   工作台 / 坐席 / 车主端共用的工作区样式
+   ========================================================================== */
+
+.wb {
+  display: grid;
+  grid-template-columns: 300px 1fr 360px;
+  height: calc(100vh - var(--topbar-h));
+}
+.wb.two-col { grid-template-columns: 300px 1fr; }
+.wb.two-col .wb-right { display: none; }
+
+.wb-left { background: var(--bg-panel); border-right: 1px solid var(--border); overflow-y: auto; padding: 14px; }
+.wb-main { overflow-y: auto; padding: 18px 22px; }
+.wb-right { background: var(--bg-panel); border-left: 1px solid var(--border); overflow-y: auto; padding: 14px; }
+
+/* 答案工具条 —— 复制按钮与尾注提示（第 12 章） */
+.answer-toolbar {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding-bottom: 10px; margin-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.answer-toolbar .hint { color: var(--fg-dim); font-size: 11.5px; line-height: 1.5; }
+
+.identity { display: flex; align-items: center; gap: 6px; }
+.identity label { font-size: 11px; }
+
+.hint-text { color: var(--fg-dim); font-size: 11.5px; margin: 7px 0 0; line-height: 1.5; }
+.btn-col { display: flex; flex-direction: column; gap: 6px; }
+.btn-col .btn { text-align: left; }
+
+/* ============================ 答案区 ============================ */
+
+.answer-card {
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 18px 20px;
+  margin-bottom: 14px;
+}
+.answer-card .a-meta {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: 12px;
+  font-size: 11.5px;
+  color: var(--fg-dim);
+}
+.answer-card .a-text {
+  font-size: 15px;
+  line-height: 1.75;
+  white-space: pre-wrap;
+  margin-bottom: 14px;
+}
+.answer-card .a-text mark {
+  background: rgba(76, 154, 255, 0.22);
+  color: var(--fg);
+  padding: 0 2px;
+  border-radius: 2px;
+}
+
+/* ---- 效力声明条 ---- */
+.authority-bar {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+  margin-bottom: 10px;
+}
+.authority-bar .lbl {
+  color: var(--fg-dim);
+  font-size: 11px;
+  flex-shrink: 0;
+  padding-top: 2px;
+}
+
+/* ---- 关系链 ---- */
+.chain {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 12px 0;
+}
+.chain-step {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 5px 10px;
+  font-size: 12.5px;
+}
+.chain-arrow { color: var(--fg-dim); font-size: 13px; }
+
+/* ---- 处置卡（危险中断）---- */
+.disposition-card {
+  border: 2px solid var(--danger);
+  border-radius: var(--radius);
+  background: rgba(229, 86, 77, 0.07);
+  padding: 16px 18px;
+  margin-bottom: 14px;
+}
+.disposition-card h3 {
+  margin: 0 0 10px;
+  color: var(--danger);
+  font-size: 15px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.disposition-card ol { margin: 0 0 12px; padding-left: 22px; }
+.disposition-card ol li { margin-bottom: 7px; line-height: 1.6; font-size: 14px; }
+.disposition-card .warn {
+  background: rgba(229, 86, 77, 0.13);
+  border-radius: var(--radius-sm);
+  padding: 9px 12px;
+  font-size: 13px;
+  color: #ffb3ae;
+}
+
+/* ---- 澄清选项（4001 反问）---- */
+.clarify-list { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; }
+.clarify-list button {
+  text-align: left;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--fg);
+  padding: 9px 13px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 13.5px;
+}
+.clarify-list button:hover { border-color: var(--accent); background: var(--bg-hover); }
+
+/* ---- 引用抽屉 ---- */
+.drawer-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.drawer-head h3 { margin: 0; }
+
+.citation {
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  padding: 10px 12px;
+  margin-bottom: 9px;
+}
+.citation .c-head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+  font-size: 11px;
+  color: var(--fg-dim);
+}
+.citation .c-quote {
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--fg);
+  white-space: pre-wrap;
+  max-height: 160px;
+  overflow-y: auto;
+}
+.citation .c-authority {
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--fg-dim);
+}
+.citation .c-expand {
+  margin-top: 7px;
+  font-size: 11.5px;
+}
+
+/* ---- 答案内联引用角标 ---- */
+.cite-ref {
+  display: inline-block;
+  min-width: 16px;
+  height: 16px;
+  line-height: 16px;
+  text-align: center;
+  background: var(--accent-dim);
+  color: #fff;
+  border-radius: 3px;
+  font-size: 10px;
+  font-family: var(--mono);
+  margin: 0 2px;
+  vertical-align: super;
+  cursor: pointer;
+}
+.cite-ref:hover { background: var(--accent); }
+
+/* ---- 降级提示 ---- */
+.degraded-banner {
+  background: rgba(229, 161, 58, 0.1);
+  border: 1px solid var(--warn);
+  border-radius: var(--radius-sm);
+  padding: 8px 12px;
+  font-size: 12.5px;
+  color: var(--warn);
+  margin-bottom: 12px;
+}
+
+/* ---- 历史会话 ---- */
+.history-item {
+  padding: 7px 9px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.history-item:hover { background: var(--bg-hover); }

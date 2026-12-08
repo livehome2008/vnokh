@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VNOKH · 管理与复核工作台</title>
+<link rel="stylesheet" href="/static/base.css">
+<link rel="stylesheet" href="/static/admin.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="logo">VNOKH</span>
+    <span class="sub">管理与复核工作台 · FR-9 / M1</span>
+  </div>
+  <nav class="nav">
+    <a href="/ui">导航</a>
+    <a href="/ui/graph">图谱浏览器</a>
+    <a href="/ui/workbench">工作台</a>
+    <a href="/ui/recall">召回测试台</a>
+    <a href="/ui/admin" class="active">管理后台</a>
+    <a href="/ui/owner">车主端</a>
+    <a href="/ui/cs">客服</a>
+    <a href="/ui/dashboard">看板</a>
+  </nav>
+  <span style="flex:1"></span>
+  <div class="identity">
+    <label for="actor-input">身份</label>
+    <input id="actor-input" type="text" size="13" value="kgadmin_1">
+  </div>
+</header>
+
+<main class="admin">
+
+  <!-- ============ 左：模块导航 ============ -->
+  <aside class="panel admin-nav">
+    <h3>模块</h3>
+    <nav class="side-nav">
+      <button class="side-item active" data-mod="review">复核工作台</button>
+      <button class="side-item" data-mod="align">对齐审核</button>
+      <button class="side-item" data-mod="authority">效力台账</button>
+      <button class="side-item" data-mod="graph">图谱治理</button>
+      <button class="side-item" data-mod="docs">文档入库</button>
+      <button class="side-item" data-mod="export">导出审批</button>
+      <button class="side-item" data-mod="audit">审计查询</button>
+    </nav>
+    <div class="block" style="margin-top:24px">
+      <h3>系统状态</h3>
+      <div id="sys-status" class="status-list"></div>
+    </div>
+  </aside>
+
+  <!-- ============ 中：模块内容 ============ -->
+  <section class="admin-main">
+
+    <!-- ---------- 复核工作台 ---------- -->
+    <section class="mod" id="mod-review">
+      <div class="mod-head">
+        <h2>复核工作台</h2>
+        <div class="btn-row">
+          <select id="review-kind">
+            <option value="">全部类型</option>
+            <option value="chunk">低置信分片</option>
+            <option value="alignment">待确认对齐</option>
+            <option value="dual_confirm_edge">待双人确认边</option>
+            <option value="quarantine">隔离区文档</option>
+          </select>
+          <select id="review-status">
+            <option value="">全部状态</option>
+            <option value="pending">待处理</option>
+            <option value="confirmed">已确认</option>
+            <option value="rejected">已驳回</option>
+            <option value="corrected">已纠正</option>
+            <option value="rolled_back">已回滚</option>
+          </select>
+          <button id="review-refresh" class="btn primary small">刷新队列</button>
+        </div>
+      </div>
+      <div id="review-summary" class="stat-row"></div>
+      <div id="review-list"></div>
+    </section>
+
+    <!-- ---------- 对齐审核 ---------- -->
+    <section class="mod hidden" id="mod-align">
+      <div class="mod-head">
+        <h2>对齐审核（G-RAG-4 双人确认）</h2>
+      </div>
+      <div class="notice info">
+        对齐确认会把相关边恢复为 <strong>fact</strong>（可作答案依据）。
+        未经双人确认的对齐一律保持 <strong>inferred</strong>。
+      </div>
+      <div class="card">
+        <div class="grid2">
+          <label class="field"><span>alignment_id</span><input id="align-id" type="text" placeholder="如：align-0001"></label>
+          <label class="field"><span>对齐状态</span><select id="align-status">
+            <option value="confirmed">confirmed —— 两人一致</option>
+            <option value="rejected">rejected —— 否决</option>
+            <option value="needs_review">needs_review —— 需复核</option>
+          </select></label>
+          <label class="field"><span>复核人 1</span><input id="align-r1" type="text" value="kgadmin_1"></label>
+          <label class="field"><span>复核人 2</span><input id="align-r2" type="text" value="kgadmin_2"></label>
+        </div>
+        <div class="btn-row">
+          <button id="align-submit" class="btn primary">提交对齐审核</button>
+        </div>
+      </div>
+      <div id="align-result"></div>
+    </section>
+
+    <!-- ---------- 效力台账 ---------- -->
+    <section class="mod hidden" id="mod-authority">
+      <div class="mod-head">
+        <h2>效力台账与冲突工单</h2>
+        <button id="conflict-refresh" class="btn small">刷新工单</button>
+      </div>
+
+      <div class="card">
+        <h4>效力层级（AUTO-8）</h4>
+        <table>
+          <thead><tr><th>层级</th><th>含义</th><th>可作依据</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">1</td><td>法律</td><td>是</td></tr>
+            <tr><td class="mono">2</td><td>强制国标</td><td>是</td></tr>
+            <tr><td class="mono">3</td><td>推荐国标 / 行标</td><td>是</td></tr>
+            <tr><td class="mono">4</td><td>企标</td><td>是（需双人确认）</td></tr>
+            <tr><td class="mono">5</td><td>厂家维修手册</td><td>是</td></tr>
+            <tr><td class="mono">6</td><td>TSB</td><td>是</td></tr>
+            <tr><td class="mono">7</td><td>经验</td><td>否（仅供参考）</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h4>登记效力冲突工单</h4>
+        <div class="grid2">
+          <label class="field"><span>效力族 family_id</span><input id="cf-family" type="text" placeholder="如：brake-torque"></label>
+          <label class="field"><span>主题键 topic_key</span><input id="cf-topic" type="text" placeholder="如：X5-2022-旗舰版"></label>
+        </div>
+        <label class="field">
+          <span>冲突成员（JSON 数组）</span>
+          <textarea id="cf-members" rows="4">[
+  {"doc_id": "manual-x5", "authority_rank": 5, "statement": "扭矩 120 N·m"},
+  {"doc_id": "tsb-2024-07", "authority_rank": 6, "statement": "扭矩 125 N·m"}
+]</textarea>
+        </label>
+        <div class="btn-row">
+          <button id="cf-submit" class="btn primary">登记工单</button>
+        </div>
+        <p class="hint-text">工单 SLA 5 天，需双人确认 —— 裁决结果必记入审计（SEC-8）。</p>
+      </div>
+
+      <div id="conflict-list"></div>
+    </section>
+
+    <!-- ---------- 图谱治理 ---------- -->
+    <section class="mod hidden" id="mod-graph">
+      <div class="mod-head">
+        <h2>图谱治理</h2>
+      </div>
+
+      <div class="card">
+        <h4>社区检测（FR-5.5）</h4>
+        <p class="hint-text">
+          社区 → 成员的边一律是 <strong>inferred</strong>，社区摘要仅作导航，
+          <strong>不可</strong>作为答案依据（G-RAG-6）。
+        </p>
+        <div class="btn-row">
+          <label class="toggle"><input type="checkbox" id="comm-write" checked> 写入图库</label>
+          <button id="comm-build" class="btn primary small">运行社区检测</button>
+        </div>
+        <div id="comm-result"></div>
+      </div>
+
+      <div class="card">
+        <h4>增量重建（FR-5.7）</h4>
+        <p class="hint-text">
+          文档改版后重新抽取并使旧边失效。重建会使图缓存失效广播。
+        </p>
+        <label class="field"><span>文档 ID</span><input id="rb-doc" type="text" placeholder="doc_id"></label>
+        <label class="field"><span>版本</span><input id="rb-version" type="number" value="2"></label>
+        <label class="field"><span>内容（纯文本）</span><textarea id="rb-content" rows="5" placeholder="粘贴改版后的正文…"></textarea></label>
+        <label class="field"><span>as_of（生效日）</span><input id="rb-asof" type="date"></label>
+        <div class="btn-row">
+          <button id="rb-run" class="btn primary small">执行增量重建</button>
+        </div>
+        <div id="rb-result"></div>
+      </div>
+    </section>
+
+    <!-- ---------- 文档入库 ---------- -->
+    <section class="mod hidden" id="mod-docs">
+      <div class="mod-head">
+        <h2>文档入库</h2>
+      </div>
+
+      <div class="card">
+        <h4>① 投毒扫描（SEC-2 闸 1）</h4>
+        <p class="hint-text">
+          上传前预检。<strong>malicious 直接拒收</strong>，
+          <strong>suspicious 转人工审批</strong>。
+        </p>
+        <label class="field"><span>文档 ID</span><input id="sc-doc" type="text" placeholder="doc_id"></label>
+        <label class="field"><span>主题关键词（逗号分隔，可空）</span><input id="sc-topic" type="text" placeholder="制动,扭矩"></label>
+        <label class="field"><span>内容</span><textarea id="sc-content" rows="6" placeholder="粘贴文档正文…"></textarea></label>
+        <div class="btn-row">
+          <button id="sc-run" class="btn primary small">执行扫描</button>
+        </div>
+        <div id="sc-result"></div>
+      </div>
+
+      <div class="card">
+        <h4>② 上传至隔离区（API-6）</h4>
+        <div class="grid2">
+          <label class="field"><span>文档 ID</span><input id="up-doc" type="text" placeholder="doc_id"></label>
+          <label class="field"><span>标题</span><input id="up-title" type="text" placeholder="标题"></label>
+          <label class="field"><span>文档类型</span><select id="up-type">
+            <option value="repair">repair 维修手册</option>
+            <option value="tsb">tsb 技术通报</option>
+            <option value="bulletin">bulletin 公告</option>
+            <option value="emission">emission 排放</option>
+            <option value="regulatory">regulatory 法规</option>
+            <option value="experience">experience 经验</option>
+          </select></label>
+          <label class="field"><span>效力等级</span><select id="up-rank">
+            <option value="1">1 法律</option><option value="2">2 强制国标</option>
+            <option value="3">3 推荐国标</option><option value="4">4 企标</option>
+            <option value="5">5 厂家维修手册</option>
+            <option value="6">6 TSB</option><option value="7">7 经验</option>
+          </select></label>
+          <label class="field"><span>密级</span><select id="up-sec">
+            <option value="0">L0 公开</option><option value="1">L1 内部</option>
+            <option value="2">L2 受限</option><option value="3">L3 秘密</option>
+          </select></label>
+        </div>
+        <label class="field"><span>内容</span><textarea id="up-content" rows="5"></textarea></label>
+        <div class="btn-row">
+          <button id="up-run" class="btn primary small">上传</button>
+        </div>
+        <div id="up-result"></div>
+      </div>
+
+      <div class="card">
+        <h4>③ 解析 + 切分 + 抽取 + 建图（FR-2 / FR-3）</h4>
+        <div class="grid2">
+          <label class="field"><span>文档 ID</span><input id="pa-doc" type="text" placeholder="doc_id"></label>
+          <label class="field"><span>版本</span><input id="pa-version" type="number" value="1"></label>
+          <label class="field"><span>标题</span><input id="pa-title" type="text" placeholder="标题"></label>
+          <label class="field"><span>文档类型</span><select id="pa-type">
+            <option value="repair">repair</option><option value="tsb">tsb</option>
+            <option value="bulletin">bulletin</option><option value="emission">emission</option>
+            <option value="regulatory">regulatory</option><option value="experience">experience</option>
+          </select></label>
+          <label class="field"><span>效力等级</span><select id="pa-rank">
+            <option value="5" selected>5 厂家维修手册</option><option value="1">1 法律</option>
+            <option value="2">2 强制国标</option><option value="3">3 推荐国标</option>
+            <option value="4">4 企标</option><option value="6">6 TSB</option><option value="7">7 经验</option>
+          </select></label>
+          <label class="field"><span>密级</span><select id="pa-sec">
+            <option value="0">L0 公开</option><option value="1">L1 内部</option>
+            <option value="2">L2 受限</option><option value="3">L3 秘密</option>
+          </select></label>
+        </div>
+        <label class="field"><span>内容（纯文本）</span><textarea id="pa-content" rows="6" placeholder="粘贴正文…"></textarea></label>
+        <label class="field"><span>或上传文件（PDF / Word / Excel / 文本）</span><input id="pa-file" type="file" accept=".pdf,.docx,.xlsx,.txt,.md,.csv,.json,.yaml,.yml,.xml,.html,.png,.jpg,.jpeg"></label>
+        <div class="btn-row">
+          <label class="toggle"><input type="checkbox" id="pa-build" checked> 直接建图</label>
+          <button id="pa-run" class="btn primary small">解析入库</button>
+          <button id="pa-extract" class="btn small">仅抽取预览</button>
+        </div>
+        <div class="grid2" id="pa-split-view" style="display:none;margin-top:12px">
+          <div>
+            <h4 style="margin:0 0 8px;font-size:13px">原文</h4>
+            <pre id="pa-source-preview" class="result-box" style="max-height:280px;overflow:auto;white-space:pre-wrap"></pre>
+          </div>
+          <div>
+            <h4 style="margin:0 0 8px;font-size:13px">切分预览</h4>
+            <div id="pa-chunks-preview"></div>
+          </div>
+        </div>
+        <div id="pa-result"></div>
+      </div>
+
+      <div class="card">
+        <h4>④ 权威源导入（EPC / DMS）</h4>
+        <p class="hint-text">
+          权威源记录<strong>本身就是事实</strong>，不经抽取置信度打折。
+          词表校验不通过 → 拒收。
+        </p>
+        <label class="field"><span>文档 ID</span><input id="au-doc" type="text" placeholder="epc-2024"></label>
+        <label class="field"><span>记录（JSON 数组）</span><textarea id="au-records" rows="6">[
+  {"source": "EPC", "record_id": "P-1001", "record_type": "part",
+   "name": "前制动盘", "part_no": "XD-8801", "variant_id": "星河-X5-2022-旗舰版",
+   "model_year": 2022, "supersedes": [], "attrs": {"diameter_mm": 350}}
+]</textarea></label>
+        <label class="field"><span>词表（JSON，可空）</span><textarea id="au-lexicon" rows="3">{}</textarea></label>
+        <div class="btn-row">
+          <button id="au-run" class="btn primary small">导入</button>
+        </div>
+        <div id="au-result"></div>
+      </div>
+    </section>
+
+    <!-- ---------- 导出审批 ---------- -->
+    <section class="mod hidden" id="mod-export">
+      <div class="mod-head">
+        <h2>导出审批（VA-18 / 第 12 章）</h2>
+        <div class="btn-row">
+          <select id="export-status">
+            <option value="">全部状态</option>
+            <option value="pending">待审批</option>
+            <option value="approved">已批准</option>
+            <option value="rejected">已驳回</option>
+            <option value="consumed">已取载荷</option>
+          </select>
+          <button id="export-refresh" class="btn primary small">刷新队列</button>
+        </div>
+      </div>
+      <p class="hint-text">L2/L3 答案正式导出必须审批；申请人本人不可审批。批准后由申请人取载荷。</p>
+      <div id="export-summary" class="stat-row"></div>
+      <div id="export-list"></div>
+    </section>
+
+    <!-- ---------- 审计查询 ---------- -->
+    <section class="mod hidden" id="mod-audit">
+      <div class="mod-head">
+        <h2>审计查询（SEC-8 只读）</h2>
+        <button id="audit-refresh" class="btn small">查询</button>
+      </div>
+      <div class="card">
+        <div class="grid2">
+          <label class="field"><span>用户</span><input id="au-filter-user" type="text" placeholder="aftersales_1"></label>
+          <label class="field"><span>类别</span><select id="au-filter-cat">
+            <option value="">全部</option>
+            <option value="query">query 问答</option>
+            <option value="alignment">alignment 对齐</option>
+            <option value="graph_change">graph_change 图谱变更</option>
+            <option value="authority">authority 效力裁决</option>
+            <option value="redaction">redaction 脱敏</option>
+          </select></label>
+          <label class="field"><span>trace_id</span><input id="au-filter-trace" type="text" placeholder=""></label>
+          <label class="field"><span>条数</span><input id="au-filter-limit" type="number" value="50"></label>
+        </div>
+      </div>
+      <div id="audit-list"></div>
+    </section>
+
+  </section>
+</main>
+
+<div id="toast" class="toast hidden"></div>
+
+<script src="/static/base.js"></script>
+<script src="/static/admin.js"></script>
+</body>
+</html>

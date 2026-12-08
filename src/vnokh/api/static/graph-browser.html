@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VNOKH · 图谱浏览器</title>
+<link rel="stylesheet" href="/static/base.css">
+<link rel="stylesheet" href="/static/graph-browser.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="logo">VNOKH</span>
+    <span class="sub">图谱浏览器 · FR-7.5</span>
+  </div>
+  <nav class="nav">
+    <a href="/ui">导航</a>
+    <a href="/ui/graph" class="active">图谱浏览器</a>
+    <a href="/ui/workbench">工作台</a>
+    <a href="/ui/recall">召回测试台</a>
+    <a href="/ui/admin">管理后台</a>
+    <a href="/ui/owner">车主端</a>
+    <a href="/ui/cs">客服</a>
+    <a href="/ui/dashboard">看板</a>
+  </nav>
+  <span style="flex:1"></span>
+  <div class="identity">
+    <label for="actor-input">身份</label>
+    <input id="actor-input" type="text" size="13">
+  </div>
+</header>
+
+<main class="layout">
+
+  <!-- ============ 左：控制面板 ============ -->
+  <aside class="panel">
+    <section class="block">
+      <h3>子图</h3>
+      <label class="field">
+        <span>跳数上限（G-RAG-3 ≤3）</span>
+        <select id="hops">
+          <option value="1">1 跳</option>
+          <option value="2" selected>2 跳</option>
+          <option value="3">3 跳</option>
+        </select>
+      </label>
+
+      <label class="field">
+        <span>边类型（G-RAG-1 分型）</span>
+        <div class="checks">
+          <label><input type="checkbox" class="edge-type" value="fact" checked> fact<span class="swatch solid"></span></label>
+          <label><input type="checkbox" class="edge-type" value="inferred" checked> inferred<span class="swatch dashed"></span></label>
+          <label><input type="checkbox" class="edge-type" value="temporal" checked> temporal<span class="swatch dotted"></span></label>
+        </div>
+      </label>
+
+      <label class="field">
+        <span>检索时点 as_of <span class="hint" title="G-RAG-5 边时效：只看该日期仍生效的边。不同 as_of 是不同的缓存条目，不会串。">?</span></span>
+        <input id="as-of" type="date">
+        <button id="as-of-clear" class="link-btn">不限</button>
+      </label>
+    </section>
+
+    <section class="block">
+      <h3>构型切片 <span class="hint" title="AUTO-3 构型作用域：切换构型会重新查询，不复用其他构型的子图。">?</span></h3>
+      <label class="field"><span>品牌</span><input id="v-Brand" type="text" value="星河"></label>
+      <label class="field"><span>车型</span><input id="v-Model" type="text" value="X5"></label>
+      <div class="grid2">
+        <label class="field"><span>年款</span><input id="v-Year" type="number" value="2022"></label>
+        <label class="field"><span>市场</span><input id="v-Market" type="text" value="CN"></label>
+      </div>
+      <label class="field"><span>版本</span><input id="v-Variant" type="text" value="旗舰版"></label>
+      <label class="field"><span>动力</span><input id="v-Powertrain" type="text" value="纯电"></label>
+      <div class="btn-row">
+        <button id="variant-apply" class="btn small">按构型查询</button>
+        <button id="variant-clear" class="link-btn">清空</button>
+      </div>
+    </section>
+
+    <section class="block">
+      <h3>社区折叠 <span class="hint" title="G-RAG-6：社区摘要只作导航，不作答案依据。折叠后成员节点不再展开。">?</span></h3>
+      <label class="checks">
+        <label><input type="checkbox" id="collapse-communities"> 折叠社区成员</label>
+      </label>
+      <div id="community-list" class="community-list"></div>
+      <button id="community-refresh" class="btn small">检测社区</button>
+    </section>
+
+    <section class="block">
+      <h3>图例</h3>
+      <ul class="legend">
+        <li><span class="swatch solid"></span> fact —— 原文锚定，可作依据</li>
+        <li><span class="swatch dashed"></span> inferred —— 模型推断，<strong>不可</strong>作依据</li>
+        <li><span class="swatch dotted"></span> temporal —— 时效 / 替代关系</li>
+        <li><span class="chip sec0"></span> L0 公开</li>
+        <li><span class="chip sec1"></span> L1 内部</li>
+        <li><span class="chip sec2"></span> L2 受限</li>
+      </ul>
+    </section>
+  </aside>
+
+  <!-- ============ 中：画布 ============ -->
+  <section class="canvas-wrap">
+    <div class="canvas-toolbar">
+      <span id="status" class="status">未查询</span>
+      <span style="flex:1"></span>
+      <label class="toggle"><input type="checkbox" id="show-labels" checked> 标签</label>
+      <button id="fit-btn" class="btn small">适应视图</button>
+      <button id="relayout-btn" class="btn small">重新布局</button>
+      <button id="clear-btn" class="btn small">清空</button>
+    </div>
+
+    <div class="search-bar">
+      <input id="search-input" type="search"
+             placeholder="搜索节点：名称 / node_id（件号 / 码值 / 症状）" autocomplete="off">
+      <button id="search-btn" class="btn primary">检索</button>
+      <div id="search-results" class="dropdown hidden"></div>
+    </div>
+
+    <svg id="canvas" role="img" aria-label="子图画布">
+      <defs>
+        <marker id="arrow-fact" viewBox="0 0 10 10" refX="10" refY="5"
+                markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 0 L 10 5 L 0 10 z" class="arrow fact"/>
+        </marker>
+        <marker id="arrow-inferred" viewBox="0 0 10 10" refX="10" refY="5"
+                markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 0 L 10 5 L 0 10 z" class="arrow inferred"/>
+        </marker>
+        <marker id="arrow-temporal" viewBox="0 0 10 10" refX="10" refY="5"
+                markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 0 L 10 5 L 0 10 z" class="arrow temporal"/>
+        </marker>
+      </defs>
+      <g id="viewport">
+        <g id="layer-edges"></g>
+        <g id="layer-nodes"></g>
+      </g>
+    </svg>
+
+    <div id="empty-hint" class="empty-hint">
+      检索节点后展开其邻域；点击节点可继续展开，拖拽可移动节点，滚轮缩放。
+    </div>
+  </section>
+
+  <!-- ============ 右：详情 ============ -->
+  <aside class="detail">
+    <div class="detail-tabs">
+      <button class="tab active" data-tab="edge">边 / 溯源</button>
+      <button class="tab" data-tab="node">节点</button>
+      <button class="tab" data-tab="log">日志</button>
+    </div>
+    <div id="tab-edge" class="tab-body">
+      <p class="placeholder">点击一条边查看其 provenance（原文片段 + 版本 + 效力）。</p>
+    </div>
+    <div id="tab-node" class="tab-body hidden">
+      <p class="placeholder">点击一个节点查看属性。</p>
+    </div>
+    <div id="tab-log" class="tab-body hidden">
+      <p class="placeholder">查询日志为空。</p>
+    </div>
+  </aside>
+</main>
+
+<div id="toast" class="toast hidden"></div>
+
+<script src="/static/base.js"></script>
+<script src="/static/graph-browser.js"></script>
+</body>
+</html>

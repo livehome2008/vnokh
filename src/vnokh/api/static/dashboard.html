@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VNOKH · 运营看板</title>
+<link rel="stylesheet" href="/static/base.css">
+<link rel="stylesheet" href="/static/dashboard.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="logo">VNOKH</span>
+    <span class="sub">运营看板 · G-9 / PRD 11.1</span>
+  </div>
+  <nav class="nav">
+    <a href="/ui">导航</a>
+    <a href="/ui/graph">图谱浏览器</a>
+    <a href="/ui/workbench">工作台</a>
+    <a href="/ui/recall">召回测试台</a>
+    <a href="/ui/admin">管理后台</a>
+    <a href="/ui/owner">车主端</a>
+    <a href="/ui/cs">客服</a>
+    <a href="/ui/dashboard" class="active">看板</a>
+  </nav>
+  <span style="flex:1"></span>
+  <div class="identity">
+    <label for="actor-input">身份</label>
+    <input id="actor-input" type="text" size="13" value="kgadmin_1">
+    <button id="refresh-btn" class="btn small">刷新</button>
+  </div>
+</header>
+
+<main class="db-main">
+
+  <!-- ============ 顶部指标卡 ============ -->
+  <section class="db-tiles" id="db-tiles"></section>
+
+  <!-- ============ 图表 + 明细 ============ -->
+  <section class="db-grid">
+
+    <div class="card">
+      <h4>问答采纳度与拒答率 <span class="hint" title="采纳度 = 有引用且未被拒答的问答占比。数据来自 Prometheus 计数器。">?</span></h4>
+      <div id="chart-adoption" class="chart"></div>
+    </div>
+
+    <div class="card">
+      <h4>图缓存命中率</h4>
+      <div id="chart-cache" class="chart"></div>
+    </div>
+
+    <div class="card">
+      <h4>边分型占比 <span class="hint" title="fact / inferred / temporal 的分布 —— inferred 占比过高说明图谱在靠猜。">?</span></h4>
+      <div id="chart-edges" class="chart"></div>
+    </div>
+
+    <div class="card">
+      <h4>LLM 成本与预算</h4>
+      <div id="chart-cost" class="chart"></div>
+    </div>
+  </section>
+
+  <!-- ============ 原始指标 ============ -->
+  <section class="card">
+    <h4>Prometheus 指标原始输出</h4>
+    <p class="hint-text">与 <span class="mono">/metrics</span> 完全一致 —— 看板不做二次加工。</p>
+    <pre class="code" id="raw-metrics" style="max-height:340px;overflow:auto"></pre>
+  </section>
+
+  <!-- ============ 链路追踪 ============ -->
+  <section class="card">
+    <h4>链路追踪 Span 树 <span class="hint" title="PRD 11.4。span 树用于定位慢在哪一段 —— 正文只存哈希，不含原文。">?</span></h4>
+    <div class="btn-row" style="margin-bottom:10px">
+      <button id="trace-refresh" class="btn small">刷新 trace</button>
+      <span id="trace-count" class="hint-text" style="margin:0"></span>
+    </div>
+    <div id="trace-list"></div>
+  </section>
+
+</main>
+
+<div id="toast" class="toast hidden"></div>
+
+<script src="/static/base.js"></script>
+<script src="/static/dashboard.js"></script>
+</body>
+</html>

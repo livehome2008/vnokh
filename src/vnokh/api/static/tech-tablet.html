@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>VNOKH · 4S 技师平板</title>
+<link rel="stylesheet" href="/static/base.css">
+<link rel="stylesheet" href="/static/tech-tablet.css">
+</head>
+<body class="tech-body">
+
+<header class="topbar tech-top">
+  <div class="brand">
+    <span class="logo">VNOKH</span>
+    <span class="sub">4S 技师平板 · 弱网 / 拍照 / 离线</span>
+  </div>
+  <nav class="nav">
+    <a href="/ui">导航</a>
+    <a href="/ui/workbench">工作台</a>
+    <a href="/ui/tech" class="active">技师平板</a>
+  </nav>
+  <span style="flex:1"></span>
+  <div class="identity">
+    <label for="actor-input">身份</label>
+    <input id="actor-input" type="text" size="12" value="tech_1">
+  </div>
+</header>
+
+<main class="tech">
+  <section class="tech-panel">
+    <div class="tech-row">
+      <label class="switch">
+        <input id="weak-net" type="checkbox">
+        <span>弱网模式</span>
+      </label>
+      <span id="weak-hint" class="hint-text">正常链路；弱网跳过改写、缩短答案</span>
+    </div>
+
+    <div class="block">
+      <h3>构型（六元组）</h3>
+      <div class="variant-grid">
+        <label class="field"><span>品牌</span><select id="t-Brand"></select></label>
+        <label class="field"><span>车型</span><select id="t-Model"></select></label>
+        <label class="field"><span>年款</span><select id="t-Year"></select></label>
+        <label class="field"><span>版本</span><select id="t-Variant"></select></label>
+        <label class="field"><span>动力</span><select id="t-Powertrain"></select></label>
+        <label class="field"><span>市场</span><select id="t-Market"></select></label>
+      </div>
+      <p id="t-variant-state" class="hint-text">构型已锁定</p>
+    </div>
+
+    <div class="block">
+      <h3>拍照提问（VA-13）</h3>
+      <input id="photo-input" type="file" accept="image/*" capture="environment">
+      <textarea id="ocr-text" rows="3" placeholder="外部 OCR 识别结果粘贴到这里（本仓不内置 OCR 引擎）"></textarea>
+      <div class="btn-row">
+        <button id="ocr-btn" class="btn small">提交 OCR 文本</button>
+        <button id="photo-hint-btn" class="btn small">说明</button>
+      </div>
+      <p id="ocr-notice" class="hint-text">拍照后请用外部 OCR；此处只接收识别文本并核对铭牌构型。</p>
+    </div>
+
+    <div class="block">
+      <h3>提问</h3>
+      <textarea id="query" rows="4" placeholder="例：前制动盘异响，更换扭矩多少？"></textarea>
+      <div class="btn-row">
+        <button id="ask-btn" class="btn primary large">提问</button>
+        <button id="cache-btn" class="btn small">查看离线缓存</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="tech-answer">
+    <div class="answer-toolbar">
+      <span class="hint">复制带尾注；L2/L3 正式导出需审批</span>
+      <button id="copy-btn" class="btn small">复制答案</button>
+      <button id="export-btn" class="btn small">申请导出</button>
+    </div>
+    <div id="answer-area">
+      <div class="empty">弱网现场可先拍照 → OCR → 提问。离线缓存保存在本机。</div>
+    </div>
+    <div id="offline-box" class="hidden">
+      <h3>离线缓存</h3>
+      <div id="offline-list"></div>
+    </div>
+  </section>
+</main>
+
+<div id="toast" class="toast hidden"></div>
+<script src="/static/base.js"></script>
+<script src="/static/qa.js"></script>
+<script src="/static/tech-tablet.js"></script>
+</body>
+</html>

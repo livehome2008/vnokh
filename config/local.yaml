@@ -1,0 +1,169 @@
+# 本地单机配置（NFR-8 双态架构 · Local）
+#
+# 铁律（SEC-9）：图库与车控网零连接；本配置不含任何车控/远程控制端点。
+# 出网策略：仅本地组件（127.0.0.1 / 容器网络内网），不做任何公网 LLM 调用。
+
+profile: local
+
+server:
+  host: 0.0.0.0
+  port: 8000
+  workers: 1
+
+graph:
+  provider: ${VNOKH_GRAPH_PROVIDER:-memory}   # memory | neo4j | nebula
+  neo4j:
+    uri: ${NEO4J_URI:-bolt://localhost:7687}
+    user: ${NEO4J_USER:-neo4j}
+    password: ${NEO4J_PASSWORD:-vnokh_local_dev}
+    database: neo4j
+  max_hops: 3
+  query_timeout_ms: 300
+
+vector:
+  provider: ${VNOKH_VECTOR_PROVIDER:-memory}  # memory | milvus
+  milvus:
+    uri: ${MILVUS_URI:-http://localhost:19530}
+    collection: vnokh_chunks
+    dim: 1024
+
+keyword:
+  provider: ${VNOKH_KEYWORD_PROVIDER:-memory} # memory | fts5
+  sqlite:
+    path: ${VNOKH_FTS_PATH:-./data/fts.db}
+
+meta:
+  provider: ${VNOKH_META_PROVIDER:-memory}     # memory | sqlite | postgres
+  postgres:
+    dsn: ${POSTGRES_DSN:-postgresql+psycopg://vnokh:vnokh_local_dev@localhost:5432/vnokh}
+
+llm:
+  provider: ${VNOKH_LLM_PROVIDER:-fake}       # fake | ollama | vllm
+  model: ${VNOKH_LLM_MODEL:-fake}             # 模型名 —— 与 pricing 表的 key 对应
+  ollama:
+    base_url: ${OLLAMA_BASE_URL:-http://localhost:11434}
+    model: qwen3:8b
+  max_tokens: 900
+
+embedder:
+  provider: ${VNOKH_EMBEDDER_PROVIDER:-fake}  # fake | tei
+  model: bge-m3
+  dim: 1024
+  timeout_ms: 20000
+  tei:
+    base_url: ${TEI_BASE_URL:-http://localhost:8080}
+
+reranker:
+  provider: ${VNOKH_RERANKER_PROVIDER:-fake}  # fake | tei
+  model: bge-reranker-v2-m3
+  timeout_ms: 20000
+  tei:
+    base_url: ${TEI_RERANKER_BASE_URL:-http://localhost:8080}
+
+safety:
+  # AUTO-10：危险 Trie 常驻内存，任何降级路径都保留
+  danger_trie:
+    enabled: true
+    fail_closed: true
+  # AUTO-1/4：确认卡注入
+  confirmation_cards:
+    enabled: true
+    categories: [high_voltage, airbag_srs, brake, fuel_system]
+  # SEC-10：出口硬网关
+  output_gateway:
+    enabled: true
+    fail_closed: true
+    min_confidence: 0.0
+
+reasoning:
+  max_hops: 3            # G-RAG-3
+  decay: 0.75
+  min_confidence: 0.35
+  min_edge_confidence: 0.3
+  allowed_edge_types: [fact, temporal, inferred]
+
+recall:
+  top_k: 20
+  per_source_k: 50
+  graph_timeout_ms: 300  # NFR-1 熔断
+  min_score: 0.0
+
+observability:
+  prometheus:
+    enabled: true
+    port: 9100
+  langfuse:
+    enabled: false
+    base_url: ${LANGFUSE_BASE_URL:-}
+  # FR-13 / PRD 11.4：链路追踪 Span 树
+  #   local 形态用 memory（进程内环形缓冲，供本地排查与测试）；
+  #   正文只存哈希 + 脱敏摘要（硬要求，见 services/tracing.py）。
+  tracing:
+    enabled: true
+    provider: memory          # memory | otlp | langfuse
+    service_name: vnokh-local
+    # otlp:
+    #   endpoint: ${OTLP_ENDPOINT:-http://localhost:4318/v1/traces}
+
+# SEC-8 审计：独立存储只读保留 180 天。
+# local 形态用 SQLite 单文件持久化（进程重启不丢审计）。
+audit:
+  provider: sqlite            # memory | sqlite | postgres
+  retention_days: 180         # SEC-8 硬要求：保留 180 天
+  sqlite:
+    path: ${VNOKH_AUDIT_DB_PATH:-./data/audit.db}
+
+# SEC-5 限流计数后端（多副本共享配额）。
+# local 形态用 memory（进程内）—— 单副本够用；多副本部署请换 redis。
+rate_limit:
+  provider: ${VNOKH_RATE_LIMIT_PROVIDER:-memory}  # memory | redis
+  redis:
+    url: ${REDIS_URL:-redis://localhost:6379/0}
+
+# M3 图缓存（PRD 风险 6：缓存热点子图）。
+# 只缓存**图数据层**（子图/路径），不缓存权限判定与答案。
+# 缓存键必含 variant / as_of / edge_types / hops（PRD 明确点名）。
+# local 形态用 memory（进程内 LRU + TTL）；多副本部署请换 redis 共享热点子图。
+graph_cache:
+  provider: ${VNOKH_GRAPH_CACHE_PROVIDER:-memory}  # memory | redis
+  ttl_seconds: 300          # TTL 兜底（失效广播丢失时的最后防线）
+  max_entries: 2048         # 内存形态的 LRU 条目上限
+  redis:
+    url: ${REDIS_URL:-redis://localhost:6379/0}
+
+limits:
+  ip_rpm: 100            # SEC-5
+  user_qpm: 20
+  user_qpd: 200
+  doc_download_per_hour: 20
+  user_daily_token_limit: 200000  # 单用户日 token 上限（0 = 不限）
+  daily_budget_cny: 500  # NFR-7 成本围栏 —— 运营参数（非铁律），允许随部署规模缩放
+
+# L2 构型 ACL —— 授权给**技师角色**（售后工程师 / 4S 技师 / 图谱管理员）的构型集。
+#
+# L2 默认拒绝：技师角色若一个构型都没授权，对任何具体构型的提问都会 4031。
+# 演示态把授权集放进配置；真实部署由 IdP / 权限中台下发，**不经过前端**。
+permissions:
+  granted_variants:
+    - brand: 星河
+      model: X5
+      model_year: 2022
+      variant: 旗舰版
+      powertrain: 纯电
+      market: CN
+
+# LLM 单价（元 / 百万 token）—— 运营参数（随模型与部署变化）。
+# key 必须与解析出的模型名对应；未列出的模型按 0 元计（不阻断，仅不计费）。
+# local 形态的 fake 模型模拟 Qwen3-32B，按同一量级计价，
+# 以便本地也能验证成本围栏真的会触发。
+pricing:
+  fake:
+    input_cny_per_mtok: 0.8
+    output_cny_per_mtok: 2.4
+  qwen3:8b:
+    input_cny_per_mtok: 0.8
+    output_cny_per_mtok: 2.4
+
+# SEC-4：账号注销宽限（天）。local 默认 0 = 即时删审计，保持演示/测试行为。
+privacy:
+  account_delete_grace_days: 0

@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>VNOKH · 车主助手</title>
+<link rel="stylesheet" href="/static/base.css">
+<link rel="stylesheet" href="/static/owner.css">
+</head>
+<body class="owner-body">
+
+<header class="owner-topbar">
+  <div class="brand">
+    <span class="logo">VNOKH</span>
+    <span class="sub">车主助手</span>
+  </div>
+  <span style="flex:1"></span>
+  <button id="identity-btn" class="owner-id">车主</button>
+</header>
+
+<main class="owner-main">
+
+  <!-- 语音优先的输入区 -->
+  <section class="owner-hero">
+    <div class="owner-ask">
+      <button id="mic-btn" class="mic-btn" title="语音输入（浏览器 Web Speech API）">
+        <span class="mic-icon">🎤</span>
+      </button>
+      <input id="query" type="text" placeholder="用一句话描述你的问题，例如：刹车的时候有异响怎么办"
+             autocomplete="off">
+      <button id="ask-btn" class="owner-ask-btn">问</button>
+    </div>
+    <div class="owner-chips" id="quick-chips">
+      <button class="ochip" data-q="我的车刹车有异响怎么办">刹车异响</button>
+      <button class="ochip" data-q="仪表盘上的胎压灯亮了怎么办">胎压报警</button>
+      <button class="ochip" data-q="电车续航突然变短了怎么回事">续航变短</button>
+      <button class="ochip" data-q="保养周期是多久">保养周期</button>
+      <button class="ochip" data-q="充电口打不开怎么办">充电口</button>
+    </div>
+  </section>
+
+  <!-- 回答卡片区 -->
+  <section id="answer-area" class="owner-answers">
+    <div class="owner-empty">
+      <div class="owner-empty-icon">💬</div>
+      <p>直接说你遇到的问题，我会用简单的话回答你。</p>
+      <p class="owner-empty-sub">你的车辆信息由车联网系统自动带出，不用自己填。</p>
+    </div>
+  </section>
+
+  <!-- 车型上下文 -->
+  <section class="owner-car" id="car-panel">
+    <h3>我的车</h3>
+    <div id="car-info" class="owner-car-body">
+      <p class="owner-empty-sub">车辆信息尚未同步。</p>
+    </div>
+  </section>
+
+</main>
+
+<!-- 身份切换（演示态） -->
+<div id="identity-panel" class="owner-modal hidden">
+  <div class="owner-modal-box">
+    <h3>切换身份</h3>
+    <p class="owner-empty-sub">演示用。不同身份可见的内容范围不同 —— 车主只能看到公开内容。</p>
+    <div id="actor-list" class="owner-actor-list"></div>
+    <button id="identity-close" class="owner-ask-btn" style="width:100%">关闭</button>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script src="/static/base.js"></script>
+<script src="/static/qa.js"></script>
+<script src="/static/owner.js"></script>
+</body>
+</html>

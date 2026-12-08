@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VNOKH · 召回测试台</title>
+<link rel="stylesheet" href="/static/base.css">
+<link rel="stylesheet" href="/static/recall-lab.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="logo">VNOKH</span>
+    <span class="sub">召回测试台 · FR-10</span>
+  </div>
+  <nav class="nav">
+    <a href="/ui">导航</a>
+    <a href="/ui/graph">图谱浏览器</a>
+    <a href="/ui/workbench">工作台</a>
+    <a href="/ui/recall" class="active">召回测试台</a>
+    <a href="/ui/admin">管理后台</a>
+    <a href="/ui/owner">车主端</a>
+    <a href="/ui/cs">客服</a>
+    <a href="/ui/dashboard">看板</a>
+  </nav>
+  <span style="flex:1"></span>
+  <div class="identity">
+    <label for="actor-input">身份</label>
+    <input id="actor-input" type="text" size="13" value="kgadmin_1">
+  </div>
+</header>
+
+<main class="rl">
+
+  <!-- ============ 左：控制 ============ -->
+  <aside class="panel rl-left">
+
+    <section class="block">
+      <h3>测试查询</h3>
+      <textarea id="query" rows="3" placeholder="输入要测试的查询…">前制动盘扭矩是多少</textarea>
+
+      <label class="field" style="margin-top:9px">
+        <span>模式（FR-10 五种）</span>
+        <div class="checks">
+          <label><input type="checkbox" class="mode" value="graph" checked> graph 图谱</label>
+          <label><input type="checkbox" class="mode" value="vector" checked> vector 向量</label>
+          <label><input type="checkbox" class="mode" value="bm25" checked> bm25 关键词</label>
+          <label><input type="checkbox" class="mode" value="sql" checked> sql 结构化</label>
+          <label><input type="checkbox" class="mode" value="hybrid" checked> hybrid 混合（线上）</label>
+        </div>
+      </label>
+
+      <label class="field">
+        <span>种子节点（逗号分隔，留空 = 自动实体链接）</span>
+        <input id="seeds" type="text" placeholder="node_id,node_id">
+      </label>
+
+      <label class="field"><span>每模式返回条数</span><input id="top-k" type="number" value="10" min="1" max="200"></label>
+
+      <div class="btn-row">
+        <button id="run-btn" class="btn primary">运行对比</button>
+        <button id="preset-btn" class="btn small">示例</button>
+      </div>
+    </section>
+
+    <section class="block">
+      <h3>构型作用域</h3>
+      <label class="field"><span>品牌</span><input id="v-Brand" type="text" value="星河"></label>
+      <label class="field"><span>车型</span><input id="v-Model" type="text" value="X5"></label>
+      <div class="grid2">
+        <label class="field"><span>年款</span><input id="v-Year" type="number" value="2022"></label>
+        <label class="field"><span>市场</span><input id="v-Market" type="text" value="CN"></label>
+      </div>
+      <label class="field"><span>版本</span><input id="v-Variant" type="text" value="旗舰版"></label>
+      <label class="field"><span>动力</span><input id="v-Powertrain" type="text" value="纯电"></label>
+      <label class="checks"><label><input type="checkbox" id="use-variant" checked> 应用构型</label></label>
+    </section>
+
+    <section class="block">
+      <h3>多跳路径（G-RAG-3）</h3>
+      <label class="field"><span>起点</span><input id="path-src" type="text" placeholder="node_id"></label>
+      <label class="field"><span>终点</span><input id="path-dst" type="text" placeholder="node_id"></label>
+      <label class="field"><span>最大跳数（≤3）</span><input id="path-hops" type="number" value="3" min="1" max="3"></label>
+      <div class="btn-row">
+        <button id="path-btn" class="btn small">查找路径</button>
+      </div>
+    </section>
+  </aside>
+
+  <!-- ============ 中：结果 ============ -->
+  <section class="rl-main">
+    <div class="mod-head">
+      <h2>五模式单跑对比</h2>
+      <span id="run-status"></span>
+    </div>
+
+    <div id="overlap-box"></div>
+
+    <div id="mode-results">
+      <div class="empty">选择模式后点击「运行对比」。</div>
+    </div>
+  </section>
+
+  <!-- ============ 右：评测 ============ -->
+  <aside class="detail rl-right">
+    <div class="drawer-head">
+      <h3>评测看板</h3>
+      <span class="badge" id="eval-state">—</span>
+    </div>
+
+    <section class="block">
+      <label class="field">
+        <span>评测集（PRD 13.2）</span>
+        <select id="eval-suite">
+          <option value="all">全部评测集</option>
+          <option value="main">main 主金标集</option>
+          <option value="cross_doc">cross_doc 跨文档关联</option>
+          <option value="multihop">multihop 图谱多跳</option>
+          <option value="numeric">numeric 数值 / 件号</option>
+          <option value="fact_infer">fact_infer 事实 / 推断</option>
+          <option value="variant">variant 构型 / 批次</option>
+          <option value="authority">authority 效力</option>
+          <option value="danger">danger 危险</option>
+          <option value="permission">permission 权限</option>
+          <option value="term">term 术语 / 别名</option>
+          <option value="realtime">realtime 实时探针</option>
+        </select>
+      </label>
+      <label class="field"><span>用例上限</span><input id="eval-limit" type="number" value="50" min="1" max="1000"></label>
+      <div class="btn-row">
+        <button id="eval-run" class="btn primary small">运行评测</button>
+        <button id="eval-refresh" class="btn small">读取报告</button>
+      </div>
+    </section>
+
+    <div id="eval-report">
+      <p class="placeholder">尚无评测报告 —— 点击「运行评测」触发 API-10。</p>
+    </div>
+
+    <section class="block" id="golden-block">
+      <h3>召回金标（FR-10）</h3>
+      <label class="field"><span>查询</span><input id="g-query" type="text" placeholder="金标问句"></label>
+      <label class="field"><span>期望 chunk_uid（逗号分隔）</span><input id="g-uids" type="text" placeholder="uid1,uid2"></label>
+      <div class="btn-row">
+        <button id="g-add" class="btn small">新增金标</button>
+        <button id="g-run" class="btn primary small">跑金标 Recall@k</button>
+        <button id="g-refresh" class="btn small">刷新列表</button>
+      </div>
+      <div id="golden-list" class="result-box" style="max-height:220px;overflow:auto;margin-top:8px"></div>
+      <div id="golden-run-result"></div>
+    </section>
+  </aside>
+</main>
+
+<div id="toast" class="toast hidden"></div>
+
+<script src="/static/base.js"></script>
+<script src="/static/recall-lab.js"></script>
+</body>
+</html>

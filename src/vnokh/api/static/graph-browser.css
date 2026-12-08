@@ -1,0 +1,241 @@
+/* ==========================================================================
+   图谱浏览器专属样式（FR-7.5）
+   ========================================================================== */
+
+.identity { display: flex; align-items: center; gap: 6px; }
+.identity label { font-size: 11px; }
+
+.canvas-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  overflow: hidden;
+}
+
+.canvas-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-raised);
+  font-size: 12px;
+}
+.canvas-toolbar .status { color: var(--fg-muted); }
+.toggle { display: flex; align-items: center; gap: 5px; cursor: pointer; }
+.toggle input { accent-color: var(--accent); }
+
+/* ---- 检索条 ---- */
+.search-bar {
+  position: relative;
+  display: flex;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-raised);
+}
+.search-bar input { flex: 1; }
+
+.dropdown {
+  position: absolute;
+  top: calc(100% - 4px);
+  left: 14px;
+  right: 90px;
+  max-height: 300px;
+  overflow-y: auto;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+  z-index: 30;
+}
+.dropdown .row {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  font-size: 13px;
+}
+.dropdown .row:last-child { border-bottom: none; }
+.dropdown .row:hover { background: var(--bg-hover); }
+.dropdown .row .n { color: var(--fg-muted); font-size: 11px; font-family: var(--mono); }
+
+/* ---- 画布 ---- */
+/*
+ * ``min-height: 0`` 是必需的：SVG 是替换元素，在 flex 列容器里
+ * 默认 ``min-height: auto``，会被**内容高度**撑开 ——
+ * 节点坐标是按 canvas.clientHeight 算的，于是出现
+ * "画布越滚越大 → 节点坐标越大 → 画布再变大"的反馈环，
+ * 页面高度能到 1500px+ 而视口只有 ~800px。
+ *
+ * 加上 ``min-height: 0`` 后 SVG 老实吃掉 flex 剩余空间，
+ * 节点坐标与画布尺寸保持一致。
+ */
+#canvas {
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  display: block;
+  cursor: grab;
+  overflow: hidden;
+}
+#canvas.panning { cursor: grabbing; }
+
+.empty-hint {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  color: var(--fg-dim);
+  font-size: 13px;
+  text-align: center;
+  pointer-events: none;
+  max-width: 380px;
+  line-height: 1.7;
+}
+
+/* ---- 节点 ---- */
+.node circle {
+  stroke: var(--bg);
+  stroke-width: 1.5;
+  cursor: pointer;
+}
+.node text {
+  fill: var(--fg);
+  font-size: 11px;
+  pointer-events: none;
+  text-anchor: middle;
+}
+.node.selected circle { stroke: var(--accent); stroke-width: 3; }
+.node.dim { opacity: 0.25; }
+
+/* 节点类型配色 —— 与详情面板的节点类型标签一致 */
+.node[data-type="part"] circle { fill: #4c9aff; }
+.node[data-type="symptom"] circle { fill: #e5564d; }
+.node[data-type="cause"] circle { fill: #e5a13a; }
+.node[data-type="fault"] circle { fill: #b455f0; }
+.node[data-type="model"] circle { fill: #3fbf7f; }
+.node[data-type="fault_code"] circle { fill: #d67ad4; }
+.node[data-type="tsb"] circle { fill: #56b6d4; }
+.node[data-type="doc"] circle { fill: #7f8ca3; }
+.node[data-type="vehicle"] circle { fill: #4ec9b0; }
+.node[data-type="dtc"] circle { fill: #c0caf5; }
+
+/* ---- 边（分型着色，G-RAG-1）---- */
+.edge path { fill: none; cursor: pointer; }
+.edge.fact path { stroke: var(--fact); stroke-width: 2; }
+.edge.inferred path { stroke: var(--inferred); stroke-width: 1.6; stroke-dasharray: 6 4; }
+.edge.temporal path { stroke: var(--temporal); stroke-width: 1.6; stroke-dasharray: 2 4; }
+.edge:hover path { stroke-width: 3.5; }
+.edge.selected path { stroke-width: 4; }
+.edge.dim { opacity: 0.15; }
+.edge text {
+  fill: var(--fg-dim);
+  font-size: 9px;
+  text-anchor: middle;
+  pointer-events: none;
+}
+.arrow.fact { fill: var(--fact); }
+.arrow.inferred { fill: var(--inferred); }
+.arrow.temporal { fill: var(--temporal); }
+
+/* ---- 详情面板 ---- */
+.detail-tabs {
+  display: flex;
+  gap: 2px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.tab {
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--fg-dim);
+  padding: 7px 11px;
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.tab:hover { color: var(--fg); }
+.tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+.placeholder { color: var(--fg-dim); font-size: 13px; font-style: italic; }
+
+.edge-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+.edge-head .id { font-family: var(--mono); font-size: 11px; color: var(--fg-dim); }
+
+.prov-item {
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--fact);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  padding: 9px 11px;
+  margin-bottom: 8px;
+}
+.prov-item.inferred { border-left-color: var(--inferred); }
+.prov-item.temporal { border-left-color: var(--temporal); }
+.prov-item .meta {
+  display: flex; gap: 8px; flex-wrap: wrap;
+  color: var(--fg-dim); font-size: 11px; margin-bottom: 5px;
+}
+.prov-item .quote {
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--fg);
+  max-height: 130px;
+  overflow-y: auto;
+}
+.prov-item .quote mark {
+  background: rgba(76, 154, 255, 0.24);
+  color: var(--fg);
+  border-radius: 2px;
+}
+
+.commit-toggle {
+  display: flex; align-items: center; gap: 7px;
+  margin: 10px 0; font-size: 12px; color: var(--fg-muted);
+}
+.commit-toggle input { accent-color: var(--accent); }
+
+/* ---- 社区列表 ---- */
+.community-list { margin: 8px 0; max-height: 210px; overflow-y: auto; }
+.community-item {
+  padding: 6px 9px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  margin-bottom: 5px;
+  cursor: pointer;
+  font-size: 12px;
+}
+.community-item:hover { border-color: var(--accent); }
+.community-item .cname { font-weight: 500; }
+.community-item .cinfo { color: var(--fg-dim); font-size: 11px; margin-top: 2px; }
+
+.legend { list-style: none; margin: 0; padding: 0; font-size: 12px; }
+.legend li { margin-bottom: 6px; display: flex; align-items: center; gap: 7px; }
+
+.chip-link {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 9px;
+  background: var(--bg-hover);
+  color: var(--accent);
+  font-size: 11px;
+  cursor: pointer;
+  font-family: var(--mono);
+}
+.chip-link:hover { background: var(--accent-dim); color: #fff; }
+
+.node-row {
+  display: flex; align-items: center; gap: 7px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+.node-row:last-child { border-bottom: none; }
+.node-row .nname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
