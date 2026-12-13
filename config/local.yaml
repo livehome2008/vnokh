@@ -89,21 +89,29 @@ recall:
   min_score: 0.0
 
 observability:
+  # Prometheus：指标由 API 的 GET /metrics 暴露；抓取由
+  # docker-compose.observability.yml 里的 prometheus 完成。
   prometheus:
     enabled: true
     port: 9100
   langfuse:
-    enabled: false
-    base_url: ${LANGFUSE_BASE_URL:-}
+    enabled: true
+    base_url: ${LANGFUSE_BASE_URL:-http://127.0.0.1:3000}
+    public_key: ${LANGFUSE_PUBLIC_KEY:-pk-lf-vnokh-local}
+    secret_key: ${LANGFUSE_SECRET_KEY:-sk-lf-vnokh-local-dev-only}
+  otlp:
+    endpoint: ${OTLP_ENDPOINT:-}
   # FR-13 / PRD 11.4：链路追踪 Span 树
-  #   local 形态用 memory（进程内环形缓冲，供本地排查与测试）；
+  #   默认 memory；起监控栈后设 VNOKH_TRACING_PROVIDER=langfuse。
+  #   keep_memory 默认 true（远端导出时仍保留本地 /v1/traces）。
   #   正文只存哈希 + 脱敏摘要（硬要求，见 services/tracing.py）。
   tracing:
     enabled: true
-    provider: memory          # memory | otlp | langfuse
+    provider: ${VNOKH_TRACING_PROVIDER:-memory}  # memory | otlp | langfuse
     service_name: vnokh-local
-    # otlp:
-    #   endpoint: ${OTLP_ENDPOINT:-http://localhost:4318/v1/traces}
+    keep_memory: true
+    public_key: ${LANGFUSE_PUBLIC_KEY:-pk-lf-vnokh-local}
+    secret_key: ${LANGFUSE_SECRET_KEY:-sk-lf-vnokh-local-dev-only}
 
 # SEC-8 审计：独立存储只读保留 180 天。
 # local 形态用 SQLite 单文件持久化（进程重启不丢审计）。

@@ -64,6 +64,33 @@ uv pip install -e ".[dev]"
 | `GET /v1/graph/communities` | 社区列表（含成员与摘要，`summary_only=true`） |
 | `POST /v1/docs/extract` | 文档前端：上传 PDF/文本 → 抽纯文本 → 切分/建图（FR-2） |
 
+### 全链路监控（Langfuse + Prometheus + Grafana）
+
+```bash
+# 1. 拉起监控栈
+docker compose -f docker-compose.observability.yml up -d
+
+# 2. 启动 API（导出 Span 到 Langfuse；指标仍由 /metrics 暴露）
+export VNOKH_TRACING_PROVIDER=langfuse
+export LANGFUSE_BASE_URL=http://127.0.0.1:3000
+export LANGFUSE_PUBLIC_KEY=pk-lf-vnokh-local
+export LANGFUSE_SECRET_KEY=sk-lf-vnokh-local-dev-only
+VNOKH_PROFILE=local .venv/bin/uvicorn vnokh.api.app:app --host 0.0.0.0 --reload --port 8000
+```
+# 须绑 0.0.0.0，Docker 内 Prometheus 才能经 host.docker.internal 抓 /metrics
+
+
+| 入口 | 地址 | 账号 |
+|---|---|---|
+| Grafana | http://127.0.0.1:3001 | `admin` / `vnokh_local_dev` |
+| Prometheus | http://127.0.0.1:9090 | — |
+| Langfuse | http://127.0.0.1:3000 | `demo@vnokh.local` / `vnokh_local_dev` |
+| 指标原文 | http://127.0.0.1:8000/metrics | — |
+| 本地 Span | http://127.0.0.1:8000/v1/traces | — |
+
+Grafana 预置看板：**VNOKH 全链路概览**（问答 QPS / 延迟 / 拒答 / 召回 / 图缓存 / 成本 / 投毒）。
+Langfuse 接收 PRD 11.4 的 query Span 树（正文只存哈希，不落原文）。
+
 ### 拉起真实容器（可选，用于集成测试）
 
 ```bash

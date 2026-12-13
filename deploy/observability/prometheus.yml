@@ -1,0 +1,33 @@
+# VNOKH Prometheus 抓取配置（FR-13 / PRD 11.1）
+#
+# 抓取目标：
+#   - host.docker.internal:8000  —— 本机 uvicorn（默认开发态）
+#   - vnokh-api:8000            —— compose 内 API 容器（若启用）
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  # 本机 uvicorn（--host 0.0.0.0）；Docker Desktop 经 host.docker.internal 访问宿主机
+  - job_name: vnokh
+    metrics_path: /metrics
+    static_configs:
+      - targets:
+          - host.docker.internal:8000
+        labels:
+          service: vnokh
+          profile: local
+
+  # 可选：API 跑在同一 compose 网络时取消注释
+  # - job_name: vnokh-compose
+  #   metrics_path: /metrics
+  #   static_configs:
+  #     - targets: ["vnokh-api:8000"]
+  #       labels:
+  #         service: vnokh
+  #         profile: compose
+
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]

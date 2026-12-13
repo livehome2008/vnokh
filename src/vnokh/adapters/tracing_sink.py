@@ -217,6 +217,39 @@ class LangfuseSpanSinkStub(SpanSink):
         return False
 
 
+class FanoutSpanSink(SpanSink):
+    """把同一条 Trace 扇出到多个 sink（本地 memory + Langfuse/OTLP）。
+
+    任一远端失败都不影响其它 sink —— 追踪是诊断设施，不是正确路径。
+    """
+
+    def __init__(self, sinks: list[SpanSink]) -> None:
+        if not sinks:
+            raise ValueError("FanoutSpanSink 至少需要一个 sink")
+        self._sinks = list(sinks)
+
+    @property
+    def sinks(self) -> list[SpanSink]:
+        return list(self._sinks)
+
+    def emit(self, trace: Trace) -> None:
+        for sink in self._sinks:
+            try:
+                sink.emit(trace)
+            except Exception:  # noqa: BLE001 —— 单路失败不拖垮其它路
+                continue
+
+    def flush(self) -> None:
+        for sink in self._sinks:
+            try:
+                sink.flush()
+            except Exception:  # noqa: BLE001
+                continue
+
+    def health(self) -> bool:
+        return any(bool(sink.health()) for sink in self._sinks)
+
+
 def build_span_sink(
     provider: str,
     *,
@@ -224,6 +257,7 @@ def build_span_sink(
     public_key: str = "",
     secret_key: str = "",
     service_name: str = "vnokh",
+    keep_memory: bool = False,
 ):
     """按 ``observability.tracing.provider`` 构造 Span 落地。
 
@@ -232,27 +266,36 @@ def build_span_sink(
     | ``memory`` | ``MemorySpanSink``（进程内环形缓冲） |
     | ``otlp`` | ``OtlpHttpSpanSink``（任意 OTLP/HTTP 端点） |
     | ``langfuse`` | ``LangfuseSpanSink``（自托管 Langfuse OTLP 入口） |
+
+    ``keep_memory=True`` 时与 memory 扇出，本地 ``GET /v1/traces`` 仍可用。
     """
     from vnokh.services.tracing import MemorySpanSink
 
     if provider == "memory":
         return MemorySpanSink()
+
+    remote: SpanSink
     if provider == "otlp":
         if not base_url:
             raise ValueError("tracing.provider = 'otlp' 缺少 observability.otlp.endpoint 配置。")
-        return OtlpHttpSpanSink(base_url, service_name=service_name)
-    if provider == "langfuse":
+        remote = OtlpHttpSpanSink(base_url, service_name=service_name)
+    elif provider == "langfuse":
         if not base_url:
             raise ValueError(
                 "tracing.provider = 'langfuse' 缺少 observability.langfuse.base_url 配置。"
             )
-        return LangfuseSpanSink(
+        remote = LangfuseSpanSink(
             base_url,
             public_key=public_key,
             secret_key=secret_key,
             service_name=service_name,
         )
-    raise ValueError(f"未知的 tracing.provider：'{provider}'。")
+    else:
+        raise ValueError(f"未知的 tracing.provider：'{provider}'。")
+
+    if keep_memory:
+        return FanoutSpanSink([MemorySpanSink(), remote])
+    return remote
 
 
 def dump_trace(trace: Trace | dict[str, Any]) -> str:
@@ -263,6 +306,7 @@ def dump_trace(trace: Trace | dict[str, Any]) -> str:
 
 __all__ = [
     "DEFAULT_OTLP_ENDPOINT",
+    "FanoutSpanSink",
     "LangfuseSpanSink",
     "LangfuseSpanSinkStub",
     "OtlpHttpSpanSink",

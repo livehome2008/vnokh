@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: vnokh
+    orgId: 1
+    folder: VNOKH
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 30
+    options:
+      path: /var/lib/grafana/dashboards

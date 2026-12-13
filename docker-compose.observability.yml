@@ -1,0 +1,208 @@
+# VNOKH 全链路监控栈：Prometheus + Grafana + Langfuse
+#
+# 用法（与主 compose 叠加，或单独起监控）：
+#   docker compose -f docker-compose.observability.yml up -d
+#
+# 入口：
+#   Grafana   http://127.0.0.1:3001  (admin / vnokh_local_dev)
+#   Prometheus http://127.0.0.1:9090
+#   Langfuse  http://127.0.0.1:3000  (demo@vnokh.local / vnokh_local_dev)
+#
+# API 侧启用 Langfuse 导出：
+#   export VNOKH_TRACING_PROVIDER=langfuse
+#   export LANGFUSE_BASE_URL=http://127.0.0.1:3000
+#   export LANGFUSE_PUBLIC_KEY=pk-lf-vnokh-local
+#   export LANGFUSE_SECRET_KEY=sk-lf-vnokh-local-dev-only
+#
+# 铁律：Span 正文只存哈希（services/tracing.py），本栈不接收原文。
+
+name: vnokh-obs
+
+services:
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    container_name: vnokh-prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --web.enable-lifecycle
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./deploy/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks: [vnokh_obs_net]
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.3.1
+    container_name: vnokh-grafana
+    ports:
+      - "3001:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: vnokh_local_dev
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_SERVER_ROOT_URL: http://127.0.0.1:3001
+    volumes:
+      - ./deploy/observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    networks: [vnokh_obs_net]
+    restart: unless-stopped
+
+  # ---- Langfuse（自托管 OTLP 入口，接收 Span 树）----
+  langfuse-db:
+    image: postgres:16-alpine
+    container_name: vnokh-langfuse-db
+    environment:
+      POSTGRES_USER: langfuse
+      POSTGRES_PASSWORD: langfuse_local_dev
+      POSTGRES_DB: langfuse
+    volumes:
+      - langfuse_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U langfuse -d langfuse"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [vnokh_obs_net]
+    restart: unless-stopped
+
+  langfuse-clickhouse:
+    image: clickhouse/clickhouse-server:24.8-alpine
+    container_name: vnokh-langfuse-ch
+    environment:
+      CLICKHOUSE_DB: default
+      CLICKHOUSE_USER: clickhouse
+      CLICKHOUSE_PASSWORD: clickhouse_local_dev
+    volumes:
+      - langfuse_ch_data:/var/lib/clickhouse
+    ulimits:
+      nofile:
+        soft: 262144
+        hard: 262144
+    networks: [vnokh_obs_net]
+    restart: unless-stopped
+
+  langfuse-redis:
+    image: redis:7-alpine
+    container_name: vnokh-langfuse-redis
+    command: ["redis-server", "--requirepass", "redis_local_dev"]
+    networks: [vnokh_obs_net]
+    restart: unless-stopped
+
+  # MinIO 官方镜像偶发拉不到 —— 本地开发用 S3 兼容 stub（已预置镜像）
+  langfuse-minio:
+    image: marwis/langfuse-s3-stub:1
+    container_name: vnokh-langfuse-minio
+    networks: [vnokh_obs_net]
+    restart: unless-stopped
+
+  langfuse-web:
+    image: langfuse/langfuse:3
+    container_name: vnokh-langfuse-web
+    depends_on:
+      langfuse-db:
+        condition: service_healthy
+      langfuse-clickhouse:
+        condition: service_started
+      langfuse-redis:
+        condition: service_started
+      langfuse-minio:
+        condition: service_started
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: postgresql://langfuse:langfuse_local_dev@langfuse-db:5432/langfuse
+      DIRECT_URL: postgresql://langfuse:langfuse_local_dev@langfuse-db:5432/langfuse
+      NEXTAUTH_URL: http://127.0.0.1:3000
+      NEXTAUTH_SECRET: vnokh_langfuse_nextauth_local_dev_only_32b
+      SALT: vnokh_langfuse_salt_local_dev_only
+      ENCRYPTION_KEY: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+      TELEMETRY_ENABLED: "false"
+      CLICKHOUSE_MIGRATION_URL: clickhouse://clickhouse:clickhouse_local_dev@langfuse-clickhouse:9000
+      CLICKHOUSE_URL: http://langfuse-clickhouse:8123
+      CLICKHOUSE_USER: clickhouse
+      CLICKHOUSE_PASSWORD: clickhouse_local_dev
+      CLICKHOUSE_CLUSTER_ENABLED: "false"
+      REDIS_HOST: langfuse-redis
+      REDIS_PORT: "6379"
+      REDIS_AUTH: redis_local_dev
+      LANGFUSE_S3_EVENT_UPLOAD_BUCKET: langfuse
+      LANGFUSE_S3_EVENT_UPLOAD_REGION: auto
+      LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: minio
+      LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: minio_local_dev
+      LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: http://langfuse-minio:9000
+      LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE: "true"
+      LANGFUSE_S3_EVENT_UPLOAD_PREFIX: events/
+      LANGFUSE_S3_MEDIA_UPLOAD_BUCKET: langfuse
+      LANGFUSE_S3_MEDIA_UPLOAD_REGION: auto
+      LANGFUSE_S3_MEDIA_UPLOAD_ACCESS_KEY_ID: minio
+      LANGFUSE_S3_MEDIA_UPLOAD_SECRET_ACCESS_KEY: minio_local_dev
+      LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT: http://langfuse-minio:9000
+      LANGFUSE_S3_MEDIA_UPLOAD_FORCE_PATH_STYLE: "true"
+      LANGFUSE_S3_MEDIA_UPLOAD_PREFIX: media/
+      # 本地一键初始化项目与密钥（仅开发）
+      LANGFUSE_INIT_ORG_ID: vnokh-org
+      LANGFUSE_INIT_ORG_NAME: VNOKH
+      LANGFUSE_INIT_PROJECT_ID: vnokh-local
+      LANGFUSE_INIT_PROJECT_NAME: vnokh-local
+      LANGFUSE_INIT_PROJECT_PUBLIC_KEY: pk-lf-vnokh-local
+      LANGFUSE_INIT_PROJECT_SECRET_KEY: sk-lf-vnokh-local-dev-only
+      LANGFUSE_INIT_USER_EMAIL: demo@vnokh.local
+      LANGFUSE_INIT_USER_NAME: vnokh
+      LANGFUSE_INIT_USER_PASSWORD: vnokh_local_dev
+    networks: [vnokh_obs_net]
+    restart: unless-stopped
+
+  langfuse-worker:
+    image: langfuse/langfuse-worker:3
+    container_name: vnokh-langfuse-worker
+    depends_on:
+      - langfuse-web
+    environment:
+      DATABASE_URL: postgresql://langfuse:langfuse_local_dev@langfuse-db:5432/langfuse
+      DIRECT_URL: postgresql://langfuse:langfuse_local_dev@langfuse-db:5432/langfuse
+      SALT: vnokh_langfuse_salt_local_dev_only
+      ENCRYPTION_KEY: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+      TELEMETRY_ENABLED: "false"
+      CLICKHOUSE_MIGRATION_URL: clickhouse://clickhouse:clickhouse_local_dev@langfuse-clickhouse:9000
+      CLICKHOUSE_URL: http://langfuse-clickhouse:8123
+      CLICKHOUSE_USER: clickhouse
+      CLICKHOUSE_PASSWORD: clickhouse_local_dev
+      CLICKHOUSE_CLUSTER_ENABLED: "false"
+      REDIS_HOST: langfuse-redis
+      REDIS_PORT: "6379"
+      REDIS_AUTH: redis_local_dev
+      LANGFUSE_S3_EVENT_UPLOAD_BUCKET: langfuse
+      LANGFUSE_S3_EVENT_UPLOAD_REGION: auto
+      LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: minio
+      LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: minio_local_dev
+      LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: http://langfuse-minio:9000
+      LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE: "true"
+      LANGFUSE_S3_EVENT_UPLOAD_PREFIX: events/
+      LANGFUSE_S3_MEDIA_UPLOAD_BUCKET: langfuse
+      LANGFUSE_S3_MEDIA_UPLOAD_REGION: auto
+      LANGFUSE_S3_MEDIA_UPLOAD_ACCESS_KEY_ID: minio
+      LANGFUSE_S3_MEDIA_UPLOAD_SECRET_ACCESS_KEY: minio_local_dev
+      LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT: http://langfuse-minio:9000
+      LANGFUSE_S3_MEDIA_UPLOAD_FORCE_PATH_STYLE: "true"
+      LANGFUSE_S3_MEDIA_UPLOAD_PREFIX: media/
+    networks: [vnokh_obs_net]
+    restart: unless-stopped
+
+volumes:
+  prometheus_data:
+  grafana_data:
+  langfuse_pg_data:
+  langfuse_ch_data:
+
+networks:
+  vnokh_obs_net:
+    driver: bridge

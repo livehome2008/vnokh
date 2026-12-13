@@ -12,6 +12,7 @@ import datetime as dt
 import pytest
 
 from vnokh.adapters.tracing_sink import (
+    FanoutSpanSink,
     LangfuseSpanSink,
     OtlpHttpSpanSink,
     build_span_sink,
@@ -338,6 +339,28 @@ class TestBuildSpanSink:
     def test_langfuse_provider(self) -> None:
         sink = build_span_sink("langfuse", base_url="http://langfuse.local")
         assert isinstance(sink, LangfuseSpanSink)
+
+    def test_langfuse_keep_memory_fanout(self) -> None:
+        sink = build_span_sink(
+            "langfuse",
+            base_url="http://langfuse.local",
+            keep_memory=True,
+        )
+        assert isinstance(sink, FanoutSpanSink)
+        kinds = {type(s).__name__ for s in sink.sinks}
+        assert "MemorySpanSink" in kinds
+        assert "LangfuseSpanSink" in kinds
+
+    def test_fanout_emit_reaches_memory(self) -> None:
+        mem = MemorySpanSink()
+        remote = OtlpHttpSpanSink("http://127.0.0.1:1/v1/traces", timeout_s=0.05)
+        fan = FanoutSpanSink([mem, remote])
+        tracer = Tracer(fan)
+        with tracer.trace("t-fan"):
+            with span_scope("generate"):
+                pass
+        assert mem.last() is not None
+        assert mem.last().trace_id == "t-fan"
 
     def test_unknown_provider_raises(self) -> None:
         with pytest.raises(ValueError):

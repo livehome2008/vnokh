@@ -934,8 +934,16 @@ def build_app(state: AppState | None = None) -> FastAPI:
         if tracer is None or not tracer.enabled:
             return {"enabled": False, "traces": [], "count": 0}
         sink = tracer.sink
-        if not isinstance(sink, MemorySpanSink):
-            # 非内存态（OTLP / Langfuse）—— trace 已外发，本地不留副本
+        from vnokh.adapters.tracing_sink import FanoutSpanSink
+
+        memory_sink = sink if isinstance(sink, MemorySpanSink) else None
+        if isinstance(sink, FanoutSpanSink):
+            memory_sink = next(
+                (s for s in sink.sinks if isinstance(s, MemorySpanSink)),
+                None,
+            )
+        if memory_sink is None:
+            # 非内存态（纯 OTLP / Langfuse）—— trace 已外发，本地不留副本
             return {
                 "enabled": True,
                 "backend": type(sink).__name__,
@@ -943,10 +951,10 @@ def build_app(state: AppState | None = None) -> FastAPI:
                 "count": 0,
                 "message": "当前 provider 非 memory，trace 已外发至追踪后端，本地无副本。",
             }
-        items = sink.traces()[-limit:]
+        items = memory_sink.traces()[-limit:]
         return {
             "enabled": True,
-            "backend": "memory",
+            "backend": type(sink).__name__,
             "count": len(items),
             "traces": [t.to_dict() for t in items],
         }
@@ -959,13 +967,21 @@ def build_app(state: AppState | None = None) -> FastAPI:
         if tracer is None or not tracer.enabled:
             return {"enabled": False, "trace": None}
         sink = tracer.sink
-        if not isinstance(sink, MemorySpanSink):
+        from vnokh.adapters.tracing_sink import FanoutSpanSink
+
+        memory_sink = sink if isinstance(sink, MemorySpanSink) else None
+        if isinstance(sink, FanoutSpanSink):
+            memory_sink = next(
+                (s for s in sink.sinks if isinstance(s, MemorySpanSink)),
+                None,
+            )
+        if memory_sink is None:
             return {
                 "enabled": True,
                 "trace": None,
                 "message": "当前 provider 非 memory，本地无 trace 副本。",
             }
-        for t in reversed(sink.traces()):
+        for t in reversed(memory_sink.traces()):
             if t.trace_id == trace_id:
                 return {"enabled": True, "trace": t.to_dict()}
         return {"enabled": True, "trace": None}
@@ -1362,15 +1378,37 @@ def _default_state() -> AppState:
             f"当前已实现：{sorted(IMPLEMENTED_PROVIDERS['tracing'])}。"
         )
     tracer_enabled = bool(tracing_cfg.get("enabled", False))
+    langfuse_cfg = config.get("observability.langfuse", {}) or {}
+    otlp_cfg = config.get("observability.otlp", {}) or {}
+    # base_url：langfuse 用 UI 根地址；otlp 用完整 traces 端点
+    if tracing_provider == "otlp":
+        sink_base = str(
+            tracing_cfg.get("endpoint")
+            or otlp_cfg.get("endpoint")
+            or ""
+        )
+    else:
+        sink_base = str(
+            tracing_cfg.get("endpoint")
+            or langfuse_cfg.get("base_url")
+            or ""
+        )
     span_sink = build_span_sink(
         tracing_provider,
-        base_url=str(
-            tracing_cfg.get("endpoint")
-            or (config.get("observability.langfuse.base_url") or "")
+        base_url=sink_base,
+        public_key=str(
+            tracing_cfg.get("public_key")
+            or langfuse_cfg.get("public_key")
+            or ""
         ),
-        public_key=str(tracing_cfg.get("public_key") or ""),
-        secret_key=str(tracing_cfg.get("secret_key") or ""),
+        secret_key=str(
+            tracing_cfg.get("secret_key")
+            or langfuse_cfg.get("secret_key")
+            or ""
+        ),
         service_name=str(tracing_cfg.get("service_name") or "vnokh"),
+        # local 默认 fan-out：远端导出 + 内存副本（/v1/traces 仍可查）
+        keep_memory=bool(tracing_cfg.get("keep_memory", tracing_provider != "memory")),
     )
     tracer = Tracer(span_sink, enabled=tracer_enabled, redact=True)
 
