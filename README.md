@@ -12,6 +12,12 @@ GraphRAG 知识中枢 —— 依据 `docs/VehicleNetwork_GraphRAG_PRD_v1.1.md` �
 > **FR-5.5 社区发现与摘要**（Leiden 等价流程 + G-RAG-6 出口拦截），
 > 以及 **prod 形态全套适配器**（PostgreSQL / FTS5 / Milvus / vLLM / TEI）、
 > **分布式限流**（Redis）与 **TA-8 重排接线** —— prod 形态现已可真实启动。
+>
+> **2026-12-13 增量**：本地**全链路监控栈**（Langfuse + Prometheus + Grafana，
+> `docker-compose.observability.yml`）与 **FanoutSpanSink**（远端导出同时保留
+> `/v1/traces`）；**PRD G-3 RAGAS 忠实度评测**（`services/ragas_eval.py` +
+> `scripts/run_ragas.py`，支持 MiniMax / OpenAI 裁判）；业务前端**统一顶栏导航**
+> （含技师平板 `/ui/tech`）。
 
 ### M0 遗留项闭环（2026-12-06 审计）
 
@@ -38,8 +44,8 @@ uv pip install -e ".[dev]"
 # 2. 跑全量单测（全部不依赖外部服务）
 .venv/bin/python -m pytest
 
-# 3. 启动 API
-.venv/bin/uvicorn vnokh.api.app:app --reload --port 8000
+# 3. 启动 API（本地开发；监控栈抓取需绑 0.0.0.0，见下方「全链路监控」）
+VNOKH_PROFILE=local .venv/bin/uvicorn vnokh.api.app:app --host 0.0.0.0 --reload --port 8000
 # 打开 http://localhost:8000/docs        —— API 调试（Swagger UI）
 # 打开 http://localhost:8000/ui          —— 业务前端（工作台导航）
 ```
@@ -66,19 +72,21 @@ uv pip install -e ".[dev]"
 
 ### 全链路监控（Langfuse + Prometheus + Grafana）
 
+本地监控与主业务 compose **解耦**：单独拉起 `docker-compose.observability.yml` 即可。
+Prometheus 抓取 `host.docker.internal:8000/metrics`；API 侧通过 OTLP/HTTP 把 Span
+扇出到 Langfuse，同时默认 `keep_memory=true` 保留本地 `/v1/traces`。
+
 ```bash
-# 1. 拉起监控栈
+# 1. 拉起监控栈（Prometheus / Grafana / Langfuse + Postgres / ClickHouse / Redis / S3 stub）
 docker compose -f docker-compose.observability.yml up -d
 
-# 2. 启动 API（导出 Span 到 Langfuse；指标仍由 /metrics 暴露）
+# 2. 启动 API（须绑 0.0.0.0，Docker 内 Prometheus 才能经 host.docker.internal 抓 /metrics）
 export VNOKH_TRACING_PROVIDER=langfuse
 export LANGFUSE_BASE_URL=http://127.0.0.1:3000
 export LANGFUSE_PUBLIC_KEY=pk-lf-vnokh-local
 export LANGFUSE_SECRET_KEY=sk-lf-vnokh-local-dev-only
 VNOKH_PROFILE=local .venv/bin/uvicorn vnokh.api.app:app --host 0.0.0.0 --reload --port 8000
 ```
-# 须绑 0.0.0.0，Docker 内 Prometheus 才能经 host.docker.internal 抓 /metrics
-
 
 | 入口 | 地址 | 账号 |
 |---|---|---|
@@ -88,8 +96,18 @@ VNOKH_PROFILE=local .venv/bin/uvicorn vnokh.api.app:app --host 0.0.0.0 --reload 
 | 指标原文 | http://127.0.0.1:8000/metrics | — |
 | 本地 Span | http://127.0.0.1:8000/v1/traces | — |
 
-Grafana 预置看板：**VNOKH 全链路概览**（问答 QPS / 延迟 / 拒答 / 召回 / 图缓存 / 成本 / 投毒）。
-Langfuse 接收 PRD 11.4 的 query Span 树（正文只存哈希，不落原文）。
+| 组件 | 配置 / 代码落点 |
+|---|---|
+| Prometheus 抓取 | `deploy/observability/prometheus.yml`（job `vnokh`） |
+| Grafana 数据源 + 看板 | `deploy/observability/grafana/`（预置 **VNOKH 全链路概览**） |
+| Langfuse 编排 | `docker-compose.observability.yml`（本地 init 密钥见上表） |
+| Span 导出 | `adapters/tracing_sink.py::LangfuseSpanSink` + `FanoutSpanSink` |
+| 指标注册 | `services/observability.py::MetricsRegistry` → `GET /metrics` |
+| 配置开关 | `config/local.yaml` → `observability.tracing.provider`（`memory` / `otlp` / `langfuse`） |
+
+Grafana 看板覆盖：问答 QPS / 延迟 / 拒答 / 召回 / 图缓存 / 成本 / 投毒。
+Langfuse 接收 PRD 11.4 的 query Span 树（**正文只存哈希**，不落原文）。
+工作台导航页 `/ui` 亦挂有 Grafana / Langfuse / `/metrics` 快捷入口。
 
 ### 拉起真实容器（可选，用于集成测试）
 
@@ -141,6 +159,7 @@ src/vnokh/
 │   ├── cache.py         # M3 图缓存（键含 variant/as_of/edge_types/hops + 失效广播）
 │   ├── evaluation.py    # PRD 13.2 评测框架（cases / suites / metrics / thresholds）
 │   ├── eval_cases.py    # 11 个评测集 + 金标用例 + 确定性 EvalLLM
+│   ├── ragas_eval.py    # PRD G-3 RAGAS 忠实度（沙箱采集 + 裁判 LLM）
 │   └── orchestrator.py  # PRD 6.3 在线流程编排
 ├── adapters/        # 适配器层（可替换实现）
 │   ├── graph_store.py    # 进程内图库
@@ -148,7 +167,7 @@ src/vnokh/
 │   ├── memory_stores.py  # 进程内向量库 / BM25 关键词库 / 元数据库
 │   ├── audit_store.py    # 审计存储：SQLite（local）/ 进程内（测试）
 │   ├── postgres_audit_store.py # 审计存储：PostgreSQL（prod）
-│   ├── tracing_sink.py   # OTLP/HTTP Span 导出（自托管 Langfuse 兼容）
+│   ├── tracing_sink.py   # OTLP/HTTP Span 导出 + FanoutSpanSink（Langfuse / OTLP）
 │   ├── postgres_meta_store.py # 元数据库：PostgreSQL（prod）
 │   ├── fts5_keyword_store.py  # 关键词库：SQLite FTS5（prod，零新增依赖）
 │   ├── milvus_vector_store.py # 向量库：Milvus（prod）
@@ -162,17 +181,22 @@ src/vnokh/
 │   └── static/      # 业务前端（零构建：原生 HTML/CSS/JS，FastAPI 直接托管）
 │       ├── base.js / base.css   # 共享内核：身份注入 / fetch 封装 / 格式化
 │       ├── qa.js                # 共享问答内核（工作台 / 客服 / 车主三端共用）
-│       ├── index.html           # 工作台导航
+│       ├── index.html           # 工作台导航（含监控入口）
 │       ├── graph-browser.*      # 图谱浏览器（FR-7.5）
 │       ├── workbench.*          # 售后工程师工作台（FR-9）
 │       ├── admin.*              # 管理与复核工作台（FR-9 / SEC-8）
 │       ├── recall-lab.*         # 召回测试台（FR-10）
 │       ├── owner.*              # 车主助手（FR-9 / M0-1）
 │       ├── cs-assistant.*       # 客服坐席助手（FR-9）
+│       ├── tech-tablet.*        # 技师平板（FR-9）
 │       └── dashboard.*          # 运营看板（G-9）
 └── config.py        # 配置加载（local / prod 双态）
 
 config/              # local.yaml（单机） / prod.yaml（企业内网）
+deploy/observability/ # Prometheus / Grafana 配置与预置看板
+docker-compose.yml                 # Neo4j / Postgres / Milvus 等业务依赖
+docker-compose.observability.yml   # Langfuse + Prometheus + Grafana
+scripts/run_ragas.py               # RAGAS CLI（报告默认 artifacts/ragas_report.json）
 docker/              # Dockerfile
 tests/
 ├── unit/            # 单元测试（每模块一个文件）
@@ -220,8 +244,9 @@ tests/
 | FR-11 图接口鉴权 | `api/app.py::_edge_visible` / `_denied_node_in_path` | `test_api.py` |
 | **SEC-11 图谱派生内容服从来源文档 ACL** | `services/permissions.py::check_edge(src_doc=…)` + `api/app.py::_node_visible` | `test_graph_document_acl.py` |
 | **FR-7.5 / FR-9 / FR-10 前端交付** | `api/static/**` + `api/app.py::UI_PAGES` | `test_ui_static.py` |
-| FR-13 Prometheus 指标 | `services/observability.py::MetricsRegistry` | `test_observability.py` |
-| FR-13 Span 树 + 脱敏 | `services/tracing.py::Tracer` + `adapters/tracing_sink.py` | `test_tracing.py` / `test_tracing_wiring.py` |
+| FR-13 Prometheus 指标 | `services/observability.py::MetricsRegistry` + `GET /metrics` + Grafana 看板 | `test_observability.py` |
+| FR-13 Span 树 + 脱敏 | `services/tracing.py::Tracer` + `adapters/tracing_sink.py`（Langfuse OTLP + Fanout） | `test_tracing.py` / `test_tracing_wiring.py` |
+| PRD G-3 RAGAS 忠实度 | `services/ragas_eval.py` + `scripts/run_ragas.py` + `POST /v1/eval/ragas` | `test_ragas_eval.py` |
 | FR-5.5 社区发现 / G-RAG-6 | `services/community.py::CommunityDetector` | `test_community.py` / `test_community_api.py` |
 | G-RAG-4 对齐闸门 | `services/alignment_gate.py::AlignmentGate` | `test_alignment_gate.py` |
 | SEC-5 分布式限流 | `ports/protocols.py::RateLimitBackend` + `adapters/redis_rate_limit.py` | `test_rate_limit_backend.py` / `test_prod_adapters.py` |
@@ -341,10 +366,12 @@ VNOKH_PROFILE=prod uvicorn vnokh.api.app:app
 | API-8 | POST | `/v1/realtime/route` | 实时车况 deep link 路由 |
 | API-9 | POST | `/v1/feedback` | 反馈分流（涉安全自动 P0） |
 | API-10 | POST | `/v1/eval/run` | 评测集回归触发（PRD 13.2：9 个集 + 门槛判定） |
+| — | POST/GET | `/v1/eval/ragas` | PRD G-3 RAGAS 忠实度评测 / 最近一次报告 |
 
-另有 `GET /healthz` 存活探针、`GET /openapi.json` 接口文档，
+另有 `GET /healthz` 存活探针、`GET /metrics`（Prometheus）、`GET /openapi.json`，
 SEC-8 审计端点组（`/v1/audit/log|query|status|purge-expired|purge-user`），
 人工复核端点组（`/v1/review/queue`、`/v1/review/item/{id}`），
+Span 查询（`GET /v1/traces`、`GET /v1/traces/{trace_id}`），
 以及 `POST /v1/docs/authoritative`（FR-5.2 权威源导入）、
 `POST /v1/docs/extract`（FR-2 文档前端：上传 PDF/文本 → 抽纯文本 → 建图）。
 
@@ -357,14 +384,18 @@ SEC-8 审计端点组（`/v1/audit/log|query|status|purge-expired|purge-user`）
 
 | 页面 | 路由 | 对应 PRD | 要点 |
 |---|---|---|---|
-| 工作台导航 | `/ui` | 第 12 章 | 多端入口 + 系统状态摘要 |
+| 工作台导航 | `/ui` | 第 12 章 | 多端入口 + 系统状态摘要 + 监控快捷入口 |
 | 图谱浏览器 | `/ui/graph` | FR-7.5 | 力导向子图、边分型着色（fact 实线 / inferred 虚线 / temporal 点线）、点击边看 provenance、构型切片、社区折叠 |
 | 售后工程师工作台 | `/ui/workbench` | FR-9 / FR-8 | 问答 + 关系链 + 引用抽屉 + 构型选择器 + 处置卡 |
+| 技师平板 | `/ui/tech` | FR-9 | 现场作业大字号 / 触控优先 |
 | 管理与复核工作台 | `/ui/admin` | FR-9 / G-RAG-4 / SEC-8 | 复核队列、对齐双人确认、效力冲突工单、图谱治理、文档入库、审计查询 |
 | 召回测试台 | `/ui/recall` | FR-10 | 五模式单跑对比、重叠矩阵、多跳路径、评测集运行 |
 | 车主助手 | `/ui/owner` | FR-9 / M0-1 | 语音优先 + 大卡片 + 少术语 |
 | 客服坐席助手 | `/ui/cs` | FR-9 / FR-8 | 话术草稿、来源核对、deep link、反馈回流、**客户车辆构型选择器** |
 | 运营看板 | `/ui/dashboard` | G-9 / PRD 11 | 采纳度、拒答率、缓存命中、成本、投毒拦截、Span 树 |
+
+各业务页顶栏已统一为**共享导航**（工作台 / 图谱 / 召回 / 管理 / 看板 / 车主 / 客服 / 技师），
+不再暴露内部 PRD 编号后缀。
 
 **坐席端为什么要有构型选择器**：构型是**权限维度**而不是内容标签 ——
 不锁定构型，后端只能反问（4001），坐席**拿不到任何答案**。
@@ -479,6 +510,42 @@ PRD 13.2 定义了 **9 个评测集**与各自的通过标准。此前 `/v1/eval
 门槛按 PRD 的比例设 —— 现在这套基线集必须 100% 通过才能达标。
 题量增加不会改变门槛，只会提高置信度。
 
+### PRD G-3 RAGAS 忠实度
+
+API-10 的断言评测回答的是「该答 / 该拒是否正确」；**RAGAS** 回答的是
+「答案是否忠实于召回上下文」（PRD G-3，忠实度门槛 ≥93%）。
+
+采集仍走评测沙箱（与 `EvalRunner` 同一条 `Orchestrator` 路径），再交给裁判 LLM：
+
+| 优先级 | 裁判 | 环境变量 |
+|---|---|---|
+| 1 | 显式配置 | `VNOKH_RAGAS_API_KEY` + 可选 `VNOKH_RAGAS_BASE_URL` / `VNOKH_RAGAS_MODEL` |
+| 2 | MiniMax（OpenAI 兼容） | `MINIMAX_API_KEY`；国内站 `VNOKH_RAGAS_BASE_URL=https://api.minimaxi.com/v1` |
+| 3 | OpenAI | `OPENAI_API_KEY`（可选 `OPENAI_BASE_URL`） |
+| 4 | 本地口径 | 无密钥时用内置 `GroundedJudgeLLM`（可复现，非 LLM 裁判） |
+
+```bash
+# 安装可选依赖
+uv pip install -e ".[ragas]"
+
+# CLI（报告默认 artifacts/ragas_report.json）
+VNOKH_PROFILE=local .venv/bin/python scripts/run_ragas.py
+.venv/bin/python scripts/run_ragas.py --suite main --limit 5
+.venv/bin/python scripts/run_ragas.py --local-only   # 跳过 ragas.evaluate，仅本地口径
+
+# 国内 MiniMax 示例
+MINIMAX_API_KEY=... \
+  VNOKH_RAGAS_BASE_URL=https://api.minimaxi.com/v1 \
+  VNOKH_RAGAS_MODEL=MiniMax-M4 \
+  .venv/bin/python scripts/run_ragas.py
+
+# HTTP
+curl -X POST http://127.0.0.1:8000/v1/eval/ragas -H 'Content-Type: application/json' -d '{}'
+curl http://127.0.0.1:8000/v1/eval/ragas
+```
+
+危险 / 实时 / 权限拒答仍走断言评测，不进 RAGAS 样本集。
+
 ---
 
 ## M3 图缓存（PRD 风险 6）
@@ -514,6 +581,7 @@ PRD 风险 6 写的是「图查询延迟在大规模下超标」，缓解措施�
 .venv/bin/python -m pytest                     # 全量
 .venv/bin/python -m pytest tests/unit          # 仅单元
 .venv/bin/python -m pytest -m integration      # 仅集成
+.venv/bin/python -m pytest tests/unit/test_tracing.py tests/unit/test_ragas_eval.py
 .venv/bin/python -m pytest --cov=src/vnokh     # 覆盖率
 .venv/bin/ruff check src tests                # 静态检查
 ```
@@ -543,6 +611,9 @@ PRD 风险 6 写的是「图查询延迟在大规模下超标」，缓解措施�
 > 文档前端（PDF 文本层）打通真实文件入库，
 > 评测框架（PRD 13.2 / API-10）可运行并当场查出 5 个真实生产缺陷，
 > 图缓存把"缓存热点子图"从口号落成可失效、可观测的实现。
+>
+> **2026-12-13**：本地全链路监控（Langfuse + Prometheus + Grafana）与
+> RAGAS 忠实度评测已落地；业务前端统一顶栏导航。
 > **剩余**：解析器前端的 **OCR** 部分（需外部 OCR 引擎）、
 > 投毒恶意哈希**情报库**（需外部注入）。复核工作台**前端 UI 已补齐**（见下节）。
 
@@ -593,7 +664,9 @@ PDF 文本层抽取已补齐（`POST /v1/docs/extract`）。
 | 审计日志存储 | ~~内存环形缓冲；进程重启即全部丢失；`permission_decisions`/`redactions` 未写入；对齐操作/图谱变更/效力裁决三类记录未实现~~ **→ 已补齐**：`AuditStore` 端口 + SQLite/PostgreSQL 适配器 + 180 天保留 + 个保法可删；三类记录与权限判定流水全部接线（见下节） | ~~M1~~ ✅ |
 | 限流器 | ~~进程内滑动窗口；多副本部署时各副本独立计数，配额按副本数放大（实测 2 副本 → 实际放行 4 次 vs 全局应为 2 次）~~ **→ 已补齐**：`RateLimitBackend` 端口 + Redis 适配器（Lua 原子取配额）；prod 形态禁止 memory；后端异常 fail-closed 拒绝 | ~~M2~~ ✅ |
 | **重排接线** | ~~`Reranker` 端口与实现都在，但检索链路从未调用~~ **→ 已补齐**：`HybridRetriever` 接重排端口；失败降级不硬失败 | ~~M2~~ ✅ |
-| 单价表与真实账单对齐 | `pricing` 单价为**运营参数**（配置驱动），尚未与实际计费单核对 | M1 || Langfuse Span 树 | ~~指标已实现，Span 埋点未做~~ **→ 已补齐**：`services/tracing.py` + `adapters/tracing_sink.py`（OTLP/HTTP）；**正文只存哈希不存原文**（trace 会进第三方系统，带原文等于扩大数据暴露面） | ~~M2~~ ✅ |
+| 单价表与真实账单对齐 | `pricing` 单价为**运营参数**（配置驱动），尚未与实际计费单核对 | M1 |
+| Langfuse Span 树 / 监控栈 | ~~指标已实现，Span 埋点未做~~ **→ 已补齐**：`services/tracing.py` + `adapters/tracing_sink.py`（OTLP/HTTP + Fanout）；本地 `docker-compose.observability.yml`（Langfuse / Prometheus / Grafana）；**正文只存哈希不存原文** | ~~M2~~ ✅ |
+| RAGAS 忠实度（PRD G-3） | ~~PRD 只写门槛，无跑通链路~~ **→ 已补齐**：`services/ragas_eval.py` + `scripts/run_ragas.py` + `POST /v1/eval/ragas`（MiniMax / OpenAI / 本地裁判） | ~~M2~~ ✅ |
 | 社区摘要 | ~~接口在，检测与摘要生成未做~~ **→ 已补齐**：`services/community.py`（Leiden 等价 + 确定性）；社区→成员边一律 `inferred`；摘要恒带 `summary_only=true`；摘要只用于导航不进召回；出口网关拦截"答案引用社区摘要"（G-RAG-6） | ~~M3~~ ✅ |
 | **人工复核工作台** | ~~M1 已产出"需复核"队列，但**只有队列没有界面** —— 复核动作无 API 可调用~~ **→ 已补齐**：`services/review.py` + `services/review_collector.py`（四类队列 + 四种处置 + 双人确认）；`GET /v1/review/queue` + `GET|POST /v1/review/item/{id}`；前端 `/ui/admin` 的"复核工作台"模块 | ~~M1~~ ✅ |
 | **投毒扫描** | ~~SEC-2 四道闸未实现；文档状态机的 `quarantined` 环节目前是**空壳**（无扫描逻辑，人工判定）~~ **→ 已补齐**：四道闸 + 图谱投毒专项全部落地（见下节） | ~~M1~~ ✅ |
